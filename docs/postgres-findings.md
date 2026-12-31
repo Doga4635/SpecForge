@@ -1,0 +1,68 @@
+# PostgreSQL image review · Task 005
+
+**Open gate. No exceptions approved.** This is the Linux ARM64 inventory from 2026-12-31 for `postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5` (PostgreSQL 18.7). Recheck the hosted AMD64 reports before making decisions. A different architecture, advisory snapshot or severity source can change the result.
+
+## Evidence and scope
+
+- Trivy 0.77.0 with its 2026-12-31 07:08 UTC database reported 1 critical, 32 high, 38 medium, 7 low and 1 unknown package findings. It uses Alpine SecDB and the Go vulnerability database, with severity overrides where available. The same BusyBox advisory affects three reported packages. Count those separately in scan totals.
+- A fresh Docker Scout 1.28.0 SARIF scan of the same tag and pin reproduced the historical 4 critical, 33 high, 26 medium and 3 low results. The SARIF rules did not expose a database timestamp. Its high and critical findings were all attributed to Go stdlib. Do not combine totals from different scanners.
+- The union below covers all 44 distinct IDs rated high or critical by either scanner. The linked Go advisories or Aqua entry identify affected code. Fix is the first stable fixed version listed by Trivy, not necessarily a supported version to deploy. Go fixes require a rebuilt upstream utility. Changing the API toolchain does not update it.
+- The [official entrypoint](https://github.com/docker-library/postgres/blob/5f4fd2610c1a678ef1bc7ec2962e39f32d895387/18/alpine3.25/docker-entrypoint.sh) invokes [gosu](https://github.com/tianon/gosu/blob/1.20/main.go) when dropping privileges. The local entrypoint and `go version -m` on its extracted binary confirmed gosu 1.20, Go 1.24.6, CGO_ENABLED=0 and x/sys v0.1.0. PostgreSQL itself does not process SQL via that helper.
+- Every Go row below applies to **stdlib v1.24.6 in /usr/local/bin/gosu**. A govulncheck 1.11.0 binary symbol scan (Go DB dated December 16) reported no affected function matches. Binary analysis cannot prove absence of risk. Some advisories may be newer than its snapshot. Version detections can overstate reachability without being false package matches.
+- **Absent** means no affected package match in that binary analysis and no corresponding protocol or parsing step identified in the privilege switch. **OS** means the os package is present but affected os.Root functions were not matched. **Windows** is platform-inapplicable on the scanned Linux image. **CGo** needs the resolver excluded by the recorded build setting. These are triage conclusions, not waivers.
+- **FTP** applies to busybox, busybox-binsh and ssl_client at 1.38.0-r9. Trivy relates each to BusyBox source. No FTP resume operation was identified in the container startup or checks. The API health probe uses local HTTP without resume. The shell and SSL package rows do not establish three independent execution paths. Recheck if usage changes. The same advisory blocks both application images.
+
+## High and critical findings
+
+| Advisory | Trivy | Scout | Fix | Component and prerequisite | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| [CVE-2025-58187](https://pkg.go.dev/vuln/GO-2025-4007) | Medium | High | 1.24.9 | X.509 name constraint matching over a certificate chain | Absent |
+| [CVE-2025-58188](https://pkg.go.dev/vuln/GO-2025-4013) | Medium | High | 1.24.8 | X.509 verification of a DSA public key | Absent |
+| [CVE-2025-61723](https://pkg.go.dev/vuln/GO-2025-4009) | Medium | High | 1.24.8 | PEM decoding of malformed data | Absent |
+| [CVE-2025-61725](https://pkg.go.dev/vuln/GO-2025-4006) | Medium | High | 1.24.8 | Mail address parsing with domain literals | Absent |
+| [CVE-2025-61726](https://pkg.go.dev/vuln/GO-2026-4341) | High | High | 1.24.12 | URL query parsing with many parameters | Absent |
+| [CVE-2025-61729](https://pkg.go.dev/vuln/GO-2025-4155) | High | High | 1.24.11 | X.509 hostname error formatting for an untrusted certificate | Absent |
+| [CVE-2025-68121](https://pkg.go.dev/vuln/GO-2026-4337) | Critical | Critical | 1.24.13 | TLS session resumption after client or root CA configuration changes | Absent |
+| [CVE-2026-111943](https://pkg.go.dev/vuln/GO-2026-6809) | High | Medium | 1.26.10 | X.509 chain validation involving a distrusted intermediate | Absent |
+| [CVE-2026-124747](https://avd.aquasec.com/nvd/cve-2026-124747) | High | — | 1.38.0-r12 | BusyBox wget resuming FTP transfer with inconsistent remote size | FTP |
+| [CVE-2026-25679](https://pkg.go.dev/vuln/GO-2026-4601) | High | High | 1.25.8 | URL parser handling IPv6 authority syntax | Absent |
+| [CVE-2026-27145](https://pkg.go.dev/vuln/GO-2026-5037) | High | Medium | 1.25.11 | X.509 candidate hostname processing | Absent |
+| [CVE-2026-32280](https://pkg.go.dev/vuln/GO-2026-4947) | High | High | 1.25.9 | X.509 chain construction with numerous candidate issuers | Absent |
+| [CVE-2026-32281](https://pkg.go.dev/vuln/GO-2026-4946) | High | High | 1.25.9 | X.509 policy validation on a complex certificate chain | Absent |
+| [CVE-2026-32283](https://pkg.go.dev/vuln/GO-2026-4870) | High | High | 1.25.9 | TLS 1.3 processing peer key updates | Absent |
+| [CVE-2026-33811](https://pkg.go.dev/vuln/GO-2026-4981) | High | High | 1.25.10 | CGo CNAME resolver handling long responses | CGo |
+| [CVE-2026-33814](https://pkg.go.dev/vuln/GO-2026-4918) | High | High | 1.25.10 | HTTP/2 transport processing peer frame settings | Absent |
+| [CVE-2026-33818](https://pkg.go.dev/vuln/GO-2026-5972) | High | High | 1.25.13 | ASN.1 decoder handling deeply nested structures | Absent |
+| [CVE-2026-39820](https://pkg.go.dev/vuln/GO-2026-4986) | High | High | 1.25.10 | Mail parser processing complex comments | Absent |
+| [CVE-2026-39821](https://pkg.go.dev/vuln/GO-2026-5026) | High | Critical | 1.25.13 | IDNA conversion of Punycode labels | Absent |
+| [CVE-2026-39822](https://pkg.go.dev/vuln/GO-2026-4970) | High | High | 1.25.12 | Unix os.Root opening symlinks with a trailing slash | OS |
+| [CVE-2026-39836](https://pkg.go.dev/vuln/GO-2026-4971) | High | High | 1.25.10 | Windows network lookup with a NUL in its input | Windows |
+| [CVE-2026-42499](https://pkg.go.dev/vuln/GO-2026-4977) | High | High | 1.25.10 | Mail parser processing complex phrases | Absent |
+| [CVE-2026-42504](https://pkg.go.dev/vuln/GO-2026-5038) | High | High | 1.25.11 | MIME decoder processing many encoded words | Absent |
+| [CVE-2026-56853](https://pkg.go.dev/vuln/GO-2026-6089) | High | High | 1.25.13 | HTTP server detecting cleartext HTTP/2 during header timeout | Absent |
+| [CVE-2026-56857](https://pkg.go.dev/vuln/GO-2026-6604) | Low | Critical | 1.26.9 | Windows os.Root creating directories through junctions | Windows |
+| [CVE-2026-56858](https://pkg.go.dev/vuln/GO-2026-6091) | High | Medium | 1.25.13 | HTML template engine tracking JavaScript regexp contexts | Absent |
+| [CVE-2026-56859](https://pkg.go.dev/vuln/GO-2026-6088) | High | High | 1.25.13 | XML decoder processing recursive elements | Absent |
+| [CVE-2026-56860](https://pkg.go.dev/vuln/GO-2026-6218) | High | Medium | 1.25.13 | URL path resolution with many path segments | Absent |
+| [CVE-2026-56862](https://pkg.go.dev/vuln/GO-2026-6090) | High | High | 1.25.13 | TLS post-handshake message processing | Absent |
+| [CVE-2026-56866](https://pkg.go.dev/vuln/GO-2026-6605) | Medium | High | 1.26.9 | HTTP client handling rejected CONNECT with a body | Absent |
+| [CVE-2026-78659](https://pkg.go.dev/vuln/GO-2026-6603) | Medium | High | 1.26.9 | HTTP/2 server tracking request trailers | Absent |
+| [CVE-2026-78660](https://pkg.go.dev/vuln/GO-2026-6610) | Medium | High | 1.26.9 | HTTP/2 client handling malformed message framing | Absent |
+| [CVE-2026-78663](https://pkg.go.dev/vuln/GO-2026-6612) | Medium | Critical | 1.26.9 | HTTP/2 server processing flow-control credits | Absent |
+| [CVE-2026-78667](https://pkg.go.dev/vuln/GO-2026-6609) | High | High | 1.26.9 | HTTP file server handling many byte ranges | Absent |
+| [CVE-2026-78669](https://pkg.go.dev/vuln/GO-2026-6611) | High | High | 1.26.9 | HTTP/2 peer changing initial stream window settings | Absent |
+| [CVE-2026-94439](https://pkg.go.dev/vuln/GO-2026-6613) | Medium | High | 1.26.9 | HTTP server accepting a CONNECT request | Absent |
+| [CVE-2026-94440](https://pkg.go.dev/vuln/GO-2026-6608) | Medium | High | 1.26.9 | MIME multipart parser processing long header lines | Absent |
+| [CVE-2026-97031](https://pkg.go.dev/vuln/GO-2026-6607) | High | High | 1.26.9 | TLS server processing encrypted ClientHello extensions | Absent |
+| [CVE-2026-97032](https://pkg.go.dev/vuln/GO-2026-6617) | Medium | High | 1.26.9 | Concurrent HPACK encoder use in HTTP/2 server | Absent |
+| [CVE-2026-97044](https://pkg.go.dev/vuln/GO-2026-7051) | High | High | 1.26.12 | HTTP hostname conversion handling long Unicode labels | Absent |
+| [CVE-2026-97047](https://pkg.go.dev/vuln/GO-2026-7052) | Medium | High | 1.26.12 | Reverse proxy forwarding numerous trailers | Absent |
+| [CVE-2026-97048](https://pkg.go.dev/vuln/GO-2026-7037) | High | High | 1.26.12 | HTTP or multipart media type parsing | Absent |
+| [CVE-2026-97049](https://pkg.go.dev/vuln/GO-2026-7039) | High | Medium | 1.26.12 | Multipart parser retaining Content-Disposition data | Absent |
+| [CVE-2026-97053](https://pkg.go.dev/vuln/GO-2026-7049) | High | Low | 1.26.12 | HTTP/2 pooling through an HTTPS proxy | Absent |
+
+## Official alternatives and disposition
+
+At review time 18-alpine3.25 and 18.7-alpine resolved to the same index as 18-alpine. The cached 18-bookworm image (index starting d010eedf02d9) reported 4 critical and 132 high package findings with the same Trivy snapshot. The 18-bookworm, 18-trixie and 18-alpine3.24 metadata all declared gosu 1.20. The latter two were metadata checks only. The current alpine:3.25 tag still matched the application runtime pin. Tag metadata alone cannot prove that the binary toolchain is the same. Changing libc or locale behavior also requires a storage compatibility review.
+
+No verified drop-in replacement resolved the blocking set. Keep the approved storage and initialization model. Monitor official Alpine rebuilds for BusyBox 1.38.0-r12 or later and a gosu rebuild with a supported patched Go version. Compare the exact candidates on both architectures, repeat the symbol check and smoke tests, then propose a reviewed digest update. Until then the [security policy](security-exceptions.md) blocks acceptance. Local-only publication reduces some exposure but cannot exclude threats from other services, mounted data or future configuration.

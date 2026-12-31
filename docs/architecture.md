@@ -2,6 +2,10 @@
 
 The current backend consists of the API entry point, environment configuration and HTTP liveness handler. The diagrams and remaining packages describe planned architecture.
 
+## Foundation CI
+
+The [workflow](../.github/workflows/ci.yml) runs three independent Ubuntu jobs. The backend and frontend checks are native. The container job uses the same Compose service graph and pinned build contexts in an isolated project. HTTP and database probes live in [verification scripts](../scripts/ci), outside the applications. Only CI introduces a dependency on all three services being healthy. CI does not deploy, publish images or change application access boundaries. See the [CI guide](ci.md) for lifecycle and artifact handling.
+
 ## Current local infrastructure
 
 The [Compose file](../docker-compose.yml) builds each application from its own context. Compose creates a project network with DNS names backend, frontend and postgres. The browser reaches the two applications through separate loopback host ports. The standalone frontend serves its own HTML, scripts, CSS and fonts. The Go server handles only liveness. PostgreSQL initializes a named volume without application tables. No service has a startup dependency on another.

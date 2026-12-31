@@ -87,6 +87,17 @@ Use injected DNS answers and recording dialers. Never contact real metadata endp
 - Exercise oversized uploads, YAML aliases, deep graphs, excessive candidate attempts, slow responses, decompression limits and concurrent run ceilings with bounded synthetic fixtures.
 - Seed fake secrets in nested input, headers, URLs, errors and responses. Search logs, traces, reports and browser output for markers. Confirm hostile markup stays inert and foreign project identifiers cannot retrieve data.
 
+## Task 005 local verification
+
+The [CI guide](ci.md) covers job details, local reproduction and maintenance. Phase 2 awaits owner review, security decisions and the first successful hosted Linux AMD64 run.
+
+- On macOS ARM64, Go 1.27.3 passed formatting, vet, tests, race checks, module consistency and build. An isolated unformatted file and a deliberately failing test both caused nonzero Make exits. No go.sum was generated.
+- govulncheck 1.11.0 identified GO-2026-7052, GO-2026-7038 and GO-2026-6859 in standard-library call paths with Go 1.27.3. That scan failed. The 1.27.5 toolchain passed module checks, vet, tests, race detection, build and source scan. Keep the module minimum unchanged and use the patched toolchain. Static paths do not demonstrate exploitability.
+- Node 26.13.1 and npm 11.20.0 passed npm ci, lint, type checking, formatting, build and the lockfile check. Full and production audits reported zero findings. The container build exercised Node 26.15.1.
+- Docker 29.9.3 and Compose 5.7.1 passed quiet validation, both builds, pull, health and actual runtime checks. The disposable Linux ARM64 project passed the API, Overview, eleven static assets and TCP PostgreSQL checks before and after the lifecycle script. The high-severity gate returned status 2. The local failure-path cleanup removed both temporary projects and their disposable volumes only.
+- Trivy 0.77.0 with the December 31, 2026 database reported 3 high, 6 medium and 3 low findings in each application image. The three high rows per image represent CVE-2026-124747 across related Alpine BusyBox packages. PostgreSQL had 1 critical, 32 high, 38 medium, 7 low and 1 unknown. Trivy warned that Alpine 3.25 was absent from its EOL list. See the [per-advisory review](postgres-findings.md).
+- actionlint 1.7.12 validated the YAML and Actions syntax. Bash syntax checks passed. Each pinned action was checked against the upstream release, tag reference and action metadata. The Linux scanner archive checksum was verified. Hosted execution, hosted cache behavior, artifact upload, scheduling and branch protection remain unverified. No new browser run was required for this task.
+
 ## CI and future work
 
 As each component lands, add GitHub Actions checks for formatting, static analysis, type checks, unit tests, deterministic snapshots and builds. Run isolated integration jobs with disposable services and browser tests once available. Use minimal permissions, no external target credentials and sanitized artifacts. Report skipped jobs explicitly. Require applicable checks before release. Repository CI is independent of post-MVP consumer integrations.

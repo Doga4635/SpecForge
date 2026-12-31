@@ -38,6 +38,12 @@ The API build caches module downloads and Go compilation, disables cgo and trims
 
 The Node image installs the lockfile with npm ci before copying application sources. The container build alone sets NEXT_STANDALONE=1 to enable [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output). Copy the traced server, runtime dependencies, static assets and optional public directory into a fresh Alpine stage with Node and its two required shared libraries from the matching official Node image. This excludes npm and its build-time dependency tree. Recheck the Alpine versions, ldd output and browser assets when updating the Node pin. Native development and preview retain next dev and next start on loopback. No application dependency versions changed.
 
+### Task 005 verification tooling
+
+Use [GitHub-hosted Ubuntu 24.04 x64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and the same Go 1.27.5 and Node 26.15.1 versions as the builders. Keep native minimums unchanged. The existing app has no third-party Go dependencies. Disable setup-go caching until there is a checksum file. Cache npm downloads using the frontend lockfile.
+
+Use [govulncheck](https://go.dev/doc/security/vuln/) for Go call-path evidence and npm audit for both production and development dependencies. [Trivy](https://github.com/aquasecurity/trivy/releases/tag/v0.77.0) supports a checksum-pinned Linux AMD64 CLI, local Docker image IDs, a public database and JSON output without a paid account. Docker Scout remains useful for comparison. Different severity sources and package matching make counts non-interchangeable. One workflow shares build and scan work in the same disposable runner without publishing images. See [maintenance guidance](../ci.md) for refresh and review.
+
 ## Alternatives considered
 
 Separate repositories enable independent releases but complicate coordinated contract changes. A single-language TypeScript implementation could reduce toolchains but would replace the approved Go engine. File storage could simplify a demo but adds a second persistence model.
