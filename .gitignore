@@ -1,0 +1,55 @@
+# Local environments and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local.env
+/secrets/
+*.key
+*.p12
+*.pfx
+
+# Go builds, profiling and test output
+/backend/bin/
+/backend/dist/
+*.test
+*.test.exe
+*.prof
+coverage.out
+coverage.html
+coverage/
+*.coverprofile
+
+# Node, Next.js and browser tests
+node_modules/
+.next/
+.turbo/
+/frontend/out/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+playwright-report/
+test-results/
+*.log
+
+# Local Docker state and developer overrides
+/.docker/
+/.docker-data/
+/.pgdata/
+compose.local.yaml
+compose.local.yml
+docker-compose.local.yml
+docker-compose.local.yaml
+
+# Editor and operating system artifacts
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini

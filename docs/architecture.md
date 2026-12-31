@@ -1,0 +1,115 @@
+# Architecture
+
+## Context and approach
+
+Engineers use a browser dashboard to inspect specifications and initiate runs against authorized test APIs. The Next.js frontend calls a Go REST API. The backend is a [modular monolith](adr/0001-modular-monolith.md) with one application boundary, a reusable engine and PostgreSQL persistence. The test target is outside the trust boundary. Import must work offline.
+
+### Runtime flow
+
+```mermaid
+flowchart LR
+    User[Engineer] --> UI[Next.js dashboard]
+    UI --> API[Go REST adapter]
+    API --> App[Application services]
+    App --> Spec[Specification]
+    Spec --> Gen[Test generation]
+    App --> Exec[Controlled execution]
+    Exec --> Target[Authorized test API]
+    Exec --> Check[Contract validation]
+    Check --> Report[Reporting]
+    Report --> App
+    App --> Store[Persistence adapter]
+    Store --> DB[(PostgreSQL)]
+```
+
+Arrows show calls or data movement. The application passes selected cases to execution only after approval. The diagram does not grant the generator network access.
+
+## Code dependencies
+
+```mermaid
+flowchart TD
+    Main[API entry point] --> HTTP[REST transport]
+    Main --> PG[PostgreSQL adapter]
+    Main --> Use[Application]
+    HTTP --> Use
+    PG --> Use
+    Use --> Core[Core packages]
+    CLI[Future CLI] --> Core
+```
+
+The entry point reads trusted configuration and wires concrete dependencies. Application code defines narrow storage interfaces where needed. PostgreSQL implements them and may import application types. Application code never imports the PostgreSQL or REST adapter. Dependencies between core packages follow data ownership. Keep stage orchestration out of lower-level packages.
+
+| Boundary | Owns | Must stay outside |
+| --- | --- | --- |
+| Specification | Bounded loading from supplied bytes, parsing, structural validation, local reference graph, normalized operations and schemas | URL fetching, database identifiers, HTTP handlers |
+| Generation | Ordered cases, metadata, supported constraints, diagnostics and budget accounting | Live requests, mutable global randomness |
+| Execution | Safe request construction, mandatory target policy, controlled outbound HTTP, context cancellation, limits and classified failures | Login, user permissions, response verdicts |
+| Contract validation | Documented status, content type and schema checks, structured violations | Network calls and storage |
+| Reporting | Aggregate outcomes, sanitized diagnostics and readable summaries | UI components and export-specific dependencies |
+| Application | Import, preview, approve, execute and retrieve use cases, access checks and transaction coordination | SQL, HTTP status mapping and schema algorithms |
+| Persistence | PostgreSQL queries, migrations, transactions, row mapping and project scoping | Contract interpretation |
+| Transport | REST decoding, input validation, principal extraction, safe HTTP errors and response mapping | Generation and persistence logic |
+| Frontend | Projects, versions, operations, cases, approvals, results and violations | Authoritative access decisions and contract verdicts |
+
+Core packages must build and run tests without inbound HTTP handlers, frontend, PostgreSQL, application authentication or external AI. Only execution needs outbound HTTP. It accepts caller-supplied constraints and enforces them even for future CLI callers. Prefer concrete Go values and functions. Introduce a small interface at a consumer only for a real substitution, such as storage or a controlled resolver.
+
+## Proposed monorepo layout
+
+Future paths below describe intent. Create them only when they contain useful files.
+
+```text
+backend/
+  cmd/api/                 API composition root
+  cmd/cli/                 post-MVP entry point
+  core/
+    spec/                  normalized contract and diagnostics
+    generate/              cases and provenance
+    execute/               bounded HTTP client and target policy
+    validate/              response assertions
+    report/                results and summaries
+  internal/
+    app/                   use cases and storage needs
+    transport/http/        REST adapter
+    persistence/postgres/  queries and migrations
+    config/                settings and policy loading
+frontend/                  Next.js application
+examples/                  safe demo inputs and target
+tests/
+  fixtures/                shared synthetic inputs and expected results
+  integration/             cross-component checks
+  e2e/                     browser journeys
+docs/                      requirements, design, strategy and ADRs
+.github/workflows/         repository verification
+```
+
+Place Go tests beside packages and private fixtures in package testdata directories. Keeping core outside internal allows future reuse. Public API stability and module publication remain open.
+
+## Processing and domain model
+
+1. **Import.** Check access, size and syntax. Validate the version and structure, resolve internal pointers with cycle detection and index normalized operations. Reject invalid imports before committing a usable version.
+2. **Preview.** A project owns specification versions. Each version identifies its source digest and immutable contract snapshot. An operation belongs to one version and is identified by path and method. Generate cases using the [deterministic strategy](adr/0003-deterministic-test-generation.md). Each case carries its operation, input recipe, category, intended validity, rule, expectations and generation provenance.
+3. **Run.** Bind selected cases to a run with project, version, approved target identity, permitted methods and budgets. Recheck authorization at execution. Construct requests from trusted target configuration and encoded inputs. Pass bounded observations to validation in memory.
+4. **Evaluate.** Match responses against the version used for generation. A case result contains an outcome, timing, check evidence and zero or more violations. Each violation identifies a rule, location and sanitized expected and observed descriptions.
+5. **Review.** Persist scoped results and summarize by run. The dashboard reads the saved report without repeating requests. Keep runtime IDs and elapsed times outside deterministic case data.
+
+## Failure and persistence boundaries
+
+Use stable machine-readable codes, stage, operation, pointer and safe messages. Wrap internal causes for diagnosis and map them once at the transport boundary. Distinguish invalid input, denied actions, budget exhaustion, unsupported rules, transport failures and contract mismatches. Never expose stack traces, SQL or raw upstream errors.
+
+Proposed outcome precedence for a selected case is execution or evaluation **error**, definitive assertion **fail**, incomplete or refused check **skipped**, then **pass** when all applicable checks succeed. Preserve individual findings even on incomplete cases. Cancellation marks in-flight work as interrupted and unstarted cases as skipped. Run state must distinguish interrupted and complete runs.
+
+Use short transactions for related writes, project-scoped keys and constraints preventing cross-version links. Persist run intent before outbound I/O. Never hold a database transaction across a target call. On write failure surface the incomplete run, avoid automatic replay and reconcile stale runs on recovery. Store only necessary evidence under the [privacy policy](security.md). Snapshot representation, retention and recovery details require approval.
+
+## Limits and review items
+
+Shared process resources couple parsing and execution to API availability. Apply bounded work and measure contention before considering isolation. A database transaction cannot undo target side effects. Concurrency, synchronous versus background runs, deployment identity and raw specification storage need owner review. Start by evaluating bounded synchronous runs against an in-process worker model with durable run state. Defer distributed infrastructure until a measured requirement justifies it.
+
+### Questions for owner review
+
+| Before | Decision | Options and implications |
+| --- | --- | --- |
+| Foundation | Which Go module path and toolchain policy should be used? | A repository-based path is easy to trace. An owner-controlled import domain can survive hosting changes but needs maintenance. Select supported toolchains during foundation. |
+| Import and generation | Which schema subset, format assertions and budgets should ship? | Start with the proposed matrix and measure fixture coverage, or narrow the executable subset further while preserving diagnostics. |
+| Execution | Who approves targets and operations? | For a single operator, combine trusted deployment configuration with per-run consent. Shared deployments need authenticated project roles and revocable grants. |
+| Persistence | What should survive an import and for how long? | Encrypted originals improve exact replay but retain sensitive examples. A minimized normalized snapshot reduces exposure but may lose source fidelity. Define retention and deletion for either choice. |
+| API design | Must a run survive a browser disconnect? | Request-bound cancellation simplifies cleanup. Background execution requires status retrieval, cancellation controls and recovery after restart. |

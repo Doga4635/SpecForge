@@ -1,0 +1,50 @@
+# Security model
+
+These controls are design requirements. No control has been implemented or audited. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
+
+## Assets and boundaries
+
+Protect the operator's network, test services, credentials, project data and service availability. A malicious author can embed URLs, recursive graphs or sensitive samples. A target can redirect requests, return oversized data or reflect secrets. A caller can attempt to reuse another project's IDs or approvals.
+
+- Browser to API crosses a permission boundary. Validate type, size, origin and project access server-side. Protect cookie-authenticated writes against CSRF if cookies are adopted.
+- Parser to engine crosses a data boundary. No document field may grant network, filesystem or execution privileges.
+- Executor to network crosses an egress boundary. Enforce policy at dispatch and connection time. See the [OWASP SSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+- Storage, logs and reports outlive requests. Restrict access and minimize retained evidence.
+
+## Import and resource controls
+
+Apply a byte limit before buffering uploads, including chunked data. Reject compressed uploads unless expanded size is bounded. Accept a single JSON-compatible document. Reject duplicate keys, unsafe YAML tags, alias expansion, excessive nesting and ambiguous input. Bound parser work before constructing large trees. Do not deserialize arbitrary objects.
+
+Disable external references by default and keep them disabled throughout the MVP, including files, relative documents and remote URLs. Resolve fragment pointers only within the submitted document. Limit nodes, reference traversals, recursion depth, validation time and generated cases. Track active paths to detect cycles. Stop safely with a located diagnostic. Ignore server URLs, examples, callbacks and links as authority.
+
+## Default remote execution policy
+
+1. Start with no approved destinations. Require verified permission to test a configured non-production environment. Bind approval to project, version, case selection, target origin, path scope, methods and run lifetime. Reject missing, expired or changed grants. Never run on upload or preview.
+2. Require separate explicit user authorization for state-changing or destructive operations in an approved disposable environment. Show methods, paths and request counts. Deny unknown methods and method overrides. Even read operations require approval. Exclude production from the default policy.
+3. Propose HTTPS only for remote runs with certificate and hostname verification. Parse and canonicalize once. Match exact scheme, normalized hostname, port and permitted path segments against a trusted allowlist. Reject userinfo, fragments, ambiguous encodings, scope escapes, absolute operation URLs and authority overrides. Encode parameters by location.
+4. Resolve all IPv4 and IPv6 answers using a controlled resolver. Normalize IPv4-mapped addresses. Reject the whole answer set on mixed safety, resolution failure or any non-public destination, including loopback, private, link-local, unspecified, multicast, reserved, shared and metadata addresses. Deny provider metadata names and endpoints explicitly.
+5. Prevent DNS rebinding by connecting directly to a checked IP while retaining the approved host for TLS and HTTP. Never resolve the name again inside the dialer. Revalidate each new connection and isolate connection pools by policy and origin. Disable ambient proxies and uncontrolled retries. Apply independent egress firewall restrictions where available.
+6. Disable redirect following. Validate the original 3xx response as received. Future redirect support requires per-hop approval, fresh address checks, a hop limit and credential stripping before any new request.
+7. Disallow generated Host, authorization, cookie, proxy, forwarding, framing and hop-by-hop overrides. Reject header injection. Use a narrow header allowlist and reject CR/LF. Do not inherit browser cookies or machine credentials.
+
+## Explicit local exception
+
+Use a separate opt-in development or integration configuration on an isolated network. Bind only named fixture services to exact schemes, ports, paths and expected IPs or narrowly scoped fixture addresses. Permit HTTP or loopback only for those entries. Check resolved addresses against that mapping and pin connections. Never allow a whole private network, host gateway or metadata access. Keep all approval, mutation, redirect and budget controls. Fail closed when the profile is absent or conflicting. Uploaded data and browser requests cannot activate this profile. Remote deployments must reject it.
+
+## Execution budgets and failure behavior
+
+Require finite trusted ceilings for upload bytes, decoded request and response bytes, header size, compressed and expanded response size, DNS resolution, connection, TLS handshake, response headers, whole request and whole run duration. Limit cases, total outbound attempts, request rate and concurrent work per run and globally. Include redirects and retries in any future attempt budget. Cap generated material before allocation. Propagate cancellation, close streams and stop scheduling when exhausted. Classify truncation as incomplete evidence, never a passing schema check. Numeric defaults require fixture measurements and owner review.
+
+## Secrets, privacy and isolation
+
+- Never commit credentials, tokens, API keys or real environment files. Use synthetic fixtures and secret-free example files. Inject approved secrets at runtime from restricted configuration or a secret store. Grant minimal scope, rotate exposed values and bind credentials to the exact approved target.
+- Assume specifications, URLs, examples and payloads contain secrets. Reject embedded credentials where detectable. Do not persist runtime credentials. Restrict and encrypt retained sensitive snapshots, backups and database connections. Decide retention and deletion before storing real data.
+- Allowlist log fields such as run ID, stage, duration, counts and error code. Exclude raw bodies, cookies, authorization headers, query values and secrets from logs, traces, reports and errors. Redact nested values before formatting. Escape control characters and render untrusted text inertly in the dashboard.
+- Scope every read and write to an authorized project, including indirect case and run lookups. Before multi-user deployment require authenticated identities, server-side membership checks, isolated caches and negative access tests. Opaque IDs alone confer no authority.
+- No specifications, credentials or response payloads may go to external AI services during the MVP.
+
+## Residual risks and verification
+
+An approved service may itself proxy requests or mutate state on GET. Authorization cannot guarantee safe behavior. Use disposable data, restricted egress and least privilege. Parser dependencies and incomplete redaction remain risks. A shared process magnifies resource exhaustion.
+
+Before enabling execution, exercise the [security test suite](testing-strategy.md) with controlled resolvers, fake dialers and disposable services. Record rejected connections, budget cutoffs and sanitized outputs. Repeat after policy, parser or HTTP client changes. Require a separate deployment review for multi-user or production use.
