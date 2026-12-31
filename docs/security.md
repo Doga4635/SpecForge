@@ -1,6 +1,6 @@
 # Security model
 
-These controls are design requirements. No control has been implemented or audited. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
+These controls are design requirements. The local API enforces loopback binding and finite timeouts. Specification processing and target execution remain planned. No security audit has been performed. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
 
 ## Assets and boundaries
 

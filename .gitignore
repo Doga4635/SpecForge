@@ -10,6 +10,7 @@
 *.pfx
 
 # Go builds, profiling and test output
+/backend/api
 /backend/bin/
 /backend/dist/
 *.test

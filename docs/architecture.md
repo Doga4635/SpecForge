@@ -1,5 +1,7 @@
 # Architecture
 
+The current backend consists of the API entry point, environment configuration and HTTP liveness handler. The diagrams and remaining packages describe planned architecture.
+
 ## Context and approach
 
 Engineers use a browser dashboard to inspect specifications and initiate runs against authorized test APIs. The Next.js frontend calls a Go REST API. The backend is a [modular monolith](adr/0001-modular-monolith.md) with one application boundary, a reusable engine and PostgreSQL persistence. The test target is outside the trust boundary. Import must work offline.
@@ -108,7 +110,6 @@ Shared process resources couple parsing and execution to API availability. Apply
 
 | Before | Decision | Options and implications |
 | --- | --- | --- |
-| Foundation | Which Go module path and toolchain policy should be used? | A repository-based path is easy to trace. An owner-controlled import domain can survive hosting changes but needs maintenance. Select supported toolchains during foundation. |
 | Import and generation | Which schema subset, format assertions and budgets should ship? | Start with the proposed matrix and measure fixture coverage, or narrow the executable subset further while preserving diagnostics. |
 | Execution | Who approves targets and operations? | For a single operator, combine trusted deployment configuration with per-run consent. Shared deployments need authenticated project roles and revocable grants. |
 | Persistence | What should survive an import and for how long? | Encrypted originals improve exact replay but retain sensitive examples. A minimized normalized snapshot reduces exposure but may lose source fidelity. Define retention and deletion for either choice. |

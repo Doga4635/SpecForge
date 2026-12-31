@@ -4,7 +4,36 @@
 
 SpecForge is a planned developer tool for turning OpenAPI descriptions into repeatable tests and explaining where actual API responses diverge from the contract.
 
-**Status — initial planning.** This repository contains design documents and engineering instructions. No engine, dashboard, demo, CLI or automation is implemented. AI assistance is reserved for after the MVP.
+**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The testing engine, persistence, dashboard, demo, CLI and automation are planned. AI assistance is reserved for after the MVP.
+
+## Run the local backend
+
+Use a stable Go 1.27 installation (1.27.3 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and uses only the standard library. Run these commands from the repository root.
+
+| Command | Effect |
+| --- | --- |
+| `make run` | Build and start the API in the foreground |
+| `make build` | Write the executable to `backend/bin/api` |
+| `make test` | Run all Go tests |
+| `make fmt-check` | Check Go formatting without rewriting files |
+| `make vet` | Run Go static analysis |
+
+From another terminal, run `curl -i http://127.0.0.1:8080/healthz`. Expect HTTP 200, `Content-Type: application/json` and `{"status":"ok"}`. Only GET is supported. Other methods on that path return 405. Unknown paths including `/healthz/` return 404. The check only confirms process liveness. It does not check readiness, databases or downstream services.
+
+### Environment
+
+The process reads environment variables at startup. Unset variables use the defaults below. Empty or invalid settings stop startup. See [backend/.env.example](backend/.env.example) for sample values. No environment file is loaded automatically.
+
+| Variable | Default | Accepted values |
+| --- | --- | --- |
+| APP_ENV | development | development, test, production (log label only) |
+| HTTP_HOST | 127.0.0.1 | Loopback IP literal such as ::1, or localhost mapped to 127.0.0.1 |
+| HTTP_PORT | 8080 | Decimal integer from 1 to 65535 |
+| LOG_LEVEL | info | debug, info, warn, error |
+
+For example, run `HTTP_PORT=9090 LOG_LEVEL=debug make run` in a POSIX shell to override two settings. Lifecycle logs use JSON on standard error. Press Ctrl+C or send SIGTERM to the API process to stop. The server allows five seconds for active requests to finish before forcing closure. Header reads are limited to five seconds, request reads and writes to ten seconds each, and idle connections to sixty seconds.
+
+This local development server has no TLS or authentication. The production label does not enable production deployment.
 
 ## Why build it?
 

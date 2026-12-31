@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 is in review preparation. All later phases are planned. Each phase is a sequence of small tasks. Review the listed evidence before advancing. The [requirements](requirements.md) define MVP acceptance and the [test strategy](testing-strategy.md) defines verification.
+Phase 1 is complete. Phase 2 is in progress. Phases 3–13 are planned. Each phase is a sequence of small tasks. Review the listed evidence before advancing. The [requirements](requirements.md) define MVP acceptance and the [test strategy](testing-strategy.md) defines verification.
 
 ## 1. Planning and Architecture
 
@@ -13,6 +13,8 @@ Phase 1 is in review preparation. All later phases are planned. Each phase is a 
 - **Excluded** — Code, dependencies, scaffolding, deployments and license selection.
 
 ## 2. Project Foundation
+
+The [backend foundation](../README.md) now includes a standard-library Go server, validated settings, JSON lifecycle logs, bounded shutdown, a liveness route and tests. Frontend tooling, local containers and repository CI remain open.
 
 - **Objective** — Establish a reproducible build and verification path.
 - **Dependencies** — Phase 1 approval, module identity and toolchain decisions.

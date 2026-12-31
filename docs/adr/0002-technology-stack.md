@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved stack. Library suggestions, dependency versions and tooling details are undecided.
+Approved stack and backend foundation. Third-party libraries remain candidates.
 
 ## Context
 
@@ -12,13 +12,15 @@ SpecForge needs bounded HTTP execution, relational history, a technical web UI a
 
 Use a monorepo with Go, Next.js and TypeScript, PostgreSQL, Tailwind CSS and shadcn/ui, Docker and Docker Compose, and GitHub Actions. Keep AI post-MVP. Repository checks can start during foundation. Customer-facing CI/CD integrations follow the MVP.
 
+Task 002 approves a single Go 1.27 module at `github.com/Doga4635/SpecForge/backend`, environment configuration, net/http routing, log/slog logging and testing with net/http/httptest. These standard packages cover the current liveness service without external dependencies.
+
 ## Alternatives considered
 
 Separate repositories enable independent releases but complicate coordinated contract changes. A single-language TypeScript implementation could reduce toolchains but would replace the approved Go engine. File storage could simplify a demo but adds a second persistence model.
 
 ### Candidate evaluation for owner review
 
-| Need | Proposed starting point | Alternative and decision test |
+| Need | Starting point | Alternative and decision test |
 | --- | --- | --- |
 | Routing | Standard library net/http | Evaluate Chi if route grouping or middleware becomes difficult to maintain. |
 | OpenAPI | Evaluate kin-openapi behind the specification package | Compare another maintained parser if offline resolution, bounded parsing, diagnostics or 3.0.x fidelity fail fixture tests. A custom parser increases conformance work. |
@@ -35,7 +37,7 @@ One repository eases coordinated changes. Two language toolchains and container-
 
 ## Consequences
 
-Evaluate candidates in their owning phase. Record maintenance, licensing, security, compatibility and test evidence before adoption. Track manifests, checksums and lockfiles. No versions are selected here. No additional broker, cache cluster or orchestration platform is planned.
+Evaluate candidates in their owning phase. Record maintenance, licensing, security, compatibility and test evidence before adoption. Track manifests, checksums and lockfiles. No third-party versions are selected here. No additional broker, cache cluster or orchestration platform is planned.
 
 ## Revisit when
 

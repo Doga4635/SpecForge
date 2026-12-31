@@ -1,6 +1,6 @@
 # Testing strategy
 
-This is a verification plan. No suites exist yet. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
+The backend currently tests configuration, HTTP liveness routing and cancellation during serving. Run `make test` at the repository root. The remaining suites below are planned. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
 
 ## Unit and fixture tests
 
