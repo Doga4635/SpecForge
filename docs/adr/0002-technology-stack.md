@@ -23,6 +23,21 @@ Use the stable npm release of Next.js 16.5.3 evaluated for this task, React and 
 - ESLint 10.17.0 runs the Next 16.5.3 Core Web Vitals plugin, typescript-eslint 8.79.0 and React Hooks 7.1.1 directly. The bundled Next preset pulled plugins declaring support only through ESLint 9. The direct configuration avoids incompatible peers and the unsupported ESLint 9 release. TypeScript 7 exceeded the lint tooling's supported range of versions below 6.1. Prettier 3.10.3 handles formatting separately.
 - Keep [next-env.d.ts](https://nextjs.org/docs/app/api-reference/config/typescript) generated and ignored. Framework agent file generation and experimental upgrade reminders are disabled to preserve the repository's own instructions. The local npm server and build scripts disable Next telemetry.
 
+### Task 004 local image selection
+
+The Dockerfiles and Compose file pin official multi-platform index digests alongside tags. An index lets Docker resolve Linux ARM64 or AMD64 without forcing emulation. Pins prevent tag drift but also delay security fixes until reviewed. Refresh the tag and index together, rebuild, rescan and repeat the local checks. Do not reuse a database volume across unreviewed major or locale changes.
+
+| Role | Tag | Reason |
+| --- | --- | --- |
+| Go build | golang:1.27.5-alpine | Patched 1.27 builder after Scout flagged the initial 1.27.3 standard library. The module still requires Go 1.27.3. |
+| API and frontend runtime base | alpine:3.25 | CA bundle and BusyBox wget for the existing health endpoint. No compiler or extra probe executable. |
+| Node builder and source of runtime binary | node:26.15.1-alpine | [Node 26 LTS](https://nodejs.org/en/about/previous-releases) and matching musl environments for the locked native packages. |
+| Database | postgres:18-alpine | Official initialization and versioned PGDATA. The initial Debian variant had substantially more Scout findings. |
+
+The API build caches module downloads and Go compilation, disables cgo and trims local paths. A scratch or distroless runtime would omit shell tooling but require a separate HTTP probe or application change. Debian slim offers glibc compatibility and wider system tooling at a larger footprint. Alpine uses musl, so future native libraries and database collation requirements need reevaluation.
+
+The Node image installs the lockfile with npm ci before copying application sources. The container build alone sets NEXT_STANDALONE=1 to enable [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output). Copy the traced server, runtime dependencies, static assets and optional public directory into a fresh Alpine stage with Node and its two required shared libraries from the matching official Node image. This excludes npm and its build-time dependency tree. Recheck the Alpine versions, ldd output and browser assets when updating the Node pin. Native development and preview retain next dev and next start on loopback. No application dependency versions changed.
+
 ## Alternatives considered
 
 Separate repositories enable independent releases but complicate coordinated contract changes. A single-language TypeScript implementation could reduce toolchains but would replace the approved Go engine. File storage could simplify a demo but adds a second persistence model.

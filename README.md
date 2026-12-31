@@ -6,9 +6,24 @@ SpecForge is a planned developer tool for turning OpenAPI descriptions into repe
 
 **Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. The testing engine, persistence, interactive dashboard workflows, demo, CLI and automation are planned. AI assistance is reserved for after the MVP.
 
+## Run the local stack
+
+Docker Compose packages the backend, frontend and PostgreSQL as three independent services. The applications do not connect to each other or the database. Phase 2 remains in progress.
+
+With Docker running, use the repository root. Create the local configuration once with `(umask 077 && cp -n .env.example .env)`. Set a unique, non-empty development-only POSTGRES_PASSWORD in `.env`. Leave the file untracked.
+
+```sh
+make docker-config
+make docker-build
+make docker-up
+make docker-ps
+```
+
+Visit [Overview](http://127.0.0.1:3000/) and [backend liveness](http://127.0.0.1:8080/healthz). PostgreSQL has no host port. Use `make docker-logs` to follow logs and `make docker-down` to stop the stack while keeping the database volume. See [local development](docs/local-development.md) for prerequisites, port overrides, storage and troubleshooting.
+
 ## Inspect the local frontend
 
-Use Node.js 26 and npm 11 with a POSIX shell and Make. The verified versions are Node.js 26.13.1 and npm 11.20.0. From the repository root run
+Use Node.js 26.13.1 or a newer 26.x patch or minor release and npm 11 with a POSIX shell and Make. The verified versions are Node.js 26.13.1 and npm 11.20.0. From the repository root run
 
 ```sh
 make frontend-install
@@ -49,7 +64,8 @@ The process reads environment variables at startup. Unset variables use the defa
 | Variable | Default | Accepted values |
 | --- | --- | --- |
 | APP_ENV | development | development, test, production (log label only) |
-| HTTP_HOST | 127.0.0.1 | Loopback IP literal such as ::1, or localhost mapped to 127.0.0.1 |
+| HTTP_HOST | 127.0.0.1 | Loopback IP literal such as ::1, localhost mapped to 127.0.0.1, or 0.0.0.0 with explicit opt-in |
+| HTTP_ALLOW_NON_LOOPBACK | false | Only true or false. Compose enables true for the container listener. Leave false on the host. |
 | HTTP_PORT | 8080 | Decimal integer from 1 to 65535 |
 | LOG_LEVEL | info | debug, info, warn, error |
 
@@ -74,7 +90,7 @@ The MVP also includes automated tests and a reproducible local demo.
 
 ## Architecture and approved stack
 
-This monorepo is designed for a Go modular monolith and a Next.js dashboard written in TypeScript with Tailwind CSS and shadcn/ui. The dashboard calls a REST API. Go application services coordinate a reusable core engine and a PostgreSQL adapter. The future CLI can reuse the engine independently. Docker and Docker Compose support local development. GitHub Actions will verify the repository.
+This monorepo is designed for a Go modular monolith and a Next.js dashboard written in TypeScript with Tailwind CSS and shadcn/ui. The planned dashboard will call a REST API. Go application services will coordinate a reusable core engine and a PostgreSQL adapter. The future CLI can reuse the engine independently. Docker and Docker Compose support local development. GitHub Actions will verify the repository.
 
 ## Roadmap
 

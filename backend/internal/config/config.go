@@ -34,13 +34,21 @@ func load(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, errors.New("APP_ENV must be development, test or production")
 	}
 
+	allow := value("HTTP_ALLOW_NON_LOOPBACK", "false")
+	if allow != "true" && allow != "false" {
+		return Config{}, errors.New("HTTP_ALLOW_NON_LOOPBACK must be true or false")
+	}
+
 	host := value("HTTP_HOST", "127.0.0.1")
 	if host == "localhost" {
 		host = "127.0.0.1"
 	}
 	ip, err := netip.ParseAddr(host)
-	if err != nil || !ip.IsLoopback() || ip.Zone() != "" {
-		return Config{}, errors.New("HTTP_HOST must be localhost or a loopback IP address")
+	if host == "0.0.0.0" && allow != "true" {
+		return Config{}, errors.New("HTTP_HOST 0.0.0.0 requires HTTP_ALLOW_NON_LOOPBACK=true")
+	}
+	if err != nil || ip.Zone() != "" || (!ip.IsLoopback() && host != "0.0.0.0") {
+		return Config{}, errors.New("HTTP_HOST must be localhost, a loopback IP address or explicitly enabled 0.0.0.0")
 	}
 
 	port, err := strconv.ParseUint(value("HTTP_PORT", "8080"), 10, 16)

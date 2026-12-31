@@ -35,3 +35,27 @@ frontend-typecheck:
 
 frontend-fmt-check:
 	cd frontend && npm run format:check
+
+.PHONY: docker-config docker-build docker-up docker-down docker-ps docker-logs docker-restart
+
+docker-config:
+	docker compose config --quiet
+
+docker-build:
+	docker compose build
+
+docker-up:
+	docker compose up -d --wait --wait-timeout 120
+
+docker-down:
+	docker compose down
+
+docker-ps:
+	docker compose ps
+
+docker-logs:
+	docker compose logs --tail=100 --follow
+
+docker-restart:
+	docker compose restart
+	docker compose up -d --wait --wait-timeout 120

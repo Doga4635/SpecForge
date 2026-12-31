@@ -2,6 +2,12 @@
 
 The current backend consists of the API entry point, environment configuration and HTTP liveness handler. The diagrams and remaining packages describe planned architecture.
 
+## Current local infrastructure
+
+The [Compose file](../docker-compose.yml) builds each application from its own context. Compose creates a project network with DNS names backend, frontend and postgres. The browser reaches the two applications through separate loopback host ports. The standalone frontend serves its own HTML, scripts, CSS and fonts. The Go server handles only liveness. PostgreSQL initializes a named volume without application tables. No service has a startup dependency on another.
+
+The [local guide](local-development.md) describes operation and storage. The [security model](security.md) distinguishes listener policy from publishing and outbound authorization. Future application data flow is separate from this infrastructure.
+
 ## Current frontend
 
 The frontend is a standalone Next.js App Router application. No browser request is made to the Go service. The future API flow below remains planned.

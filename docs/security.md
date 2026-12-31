@@ -1,6 +1,15 @@
 # Security model
 
-These controls are design requirements. The local API enforces loopback binding and finite timeouts. Specification processing and target execution remain planned. No security audit has been performed. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
+These controls are design requirements. The native API defaults to loopback binding and enforces finite timeouts. Specification processing and target execution remain planned. No security audit has been performed. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
+
+## Local container boundary
+
+- The API accepts only loopback addresses by default. The literal IPv4 wildcard requires both HTTP_HOST=0.0.0.0 and HTTP_ALLOW_NON_LOOPBACK=true. Do not use that pair in a native shell. APP_ENV changes no permissions. Other non-loopback literals, DNS names except localhost, IPv6 zones and invalid boolean strings are rejected.
+- Compose explicitly authorizes wildcard listeners inside the application containers. The bridge allows peer access. Fixed host_ip entries publish only to 127.0.0.1. PostgreSQL has no published port. The project network allows outbound traffic by default. Listener consent never authorizes a test target or provides SSRF protection.
+- Run the API and Next.js as non-root with all capabilities dropped, no-new-privileges and read-only root filesystems. Only Next receives limited temporary writable mounts at /tmp and /app/.next/cache. No container receives a socket, host source tree, host networking or privileged mode. Preserve the official database entrypoint and its storage permissions. It needs to initialize writable storage and drop privileges itself.
+- CPU, memory and process ceilings are deferred until representative local workloads can be measured. The tmpfs sizes limit those mounts only. This setup does not isolate mutually hostile workloads or provide production hardening.
+- Only PostgreSQL receives the local initialization password. Environment values can be read by Docker administrators. Treat .env, Compose interpolation output and full container inspection as sensitive. Use quiet validation. This is not production secret management.
+- Build contexts are scoped to individual services. Keep secrets outside source and public assets, review changes to both ignore files and rescan images when updating pinned indexes. A passing npm audit does not cover base image packages.
 
 ## Assets and boundaries
 

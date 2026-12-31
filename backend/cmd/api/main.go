@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -36,7 +37,12 @@ func main() {
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	listener, err := net.Listen("tcp", server.Addr)
+	network := "tcp"
+	// A generic TCP wildcard can also open an IPv6 listener on Linux.
+	if strings.HasPrefix(server.Addr, "0.0.0.0:") {
+		network = "tcp4"
+	}
+	listener, err := net.Listen(network, server.Addr)
 	if err != nil {
 		logger.Error("HTTP startup failed", "error", err)
 		os.Exit(1)

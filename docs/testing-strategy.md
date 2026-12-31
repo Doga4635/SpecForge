@@ -2,6 +2,31 @@
 
 The backend currently tests configuration, HTTP liveness routing and cancellation during serving. Run `make test` at the repository root. The frontend shell has the regression checks below. Engine, persistence and end-to-end product suites remain planned. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
 
+## Local container regression checks
+
+Use a fresh Compose project name and a private environment file outside both build contexts. Use only disposable test credentials. Follow the [local workflow](local-development.md). Never attach a verification project to an existing user volume.
+
+1. Verify missing and empty passwords fail quiet configuration validation. Check that alternate port numbers retain host_ip 127.0.0.1. Review filtered contexts and image history without printing credentials.
+2. Run backend unit and race tests, vet, formatting and build. Exercise the default native listener, wildcard rejection with production mode, the explicit IPv4 wildcard exception, malformed opt-ins and unauthorized addresses.
+3. Run the native frontend checks below, including a preview with npm run start. Build the two container images. Start frontend alone with `docker compose up -d --wait --wait-timeout 120 frontend`. Verify the Overview and static resources independently. Repeat browser checks on the packaged app.
+4. Start the full stack and inspect real container health, port mappings, service DNS, PID 1 user IDs, mounts, privileges and dropped capabilities. Confirm no application receives database credentials. Verify GET /healthz and HEAD / from the host.
+5. Test PostgreSQL authentication over service DNS with a valid and invalid password. Run SELECT 1 and check current_database(), data_directory and the volume mount. Record the result of `SELECT system_identifier FROM pg_control_system()` privately. This identifies the initialized cluster without creating a table.
+6. Restart and wait for health. Stop the services and inspect backend shutdown logs, PostgreSQL shutdown and exit codes. Run down, verify the volume remains and bring the stack up again. Check the cluster identifier has not changed and repeat authenticated SQL. Finish with down without deleting volumes.
+7. Run npm audit and scan the final local images with Docker Scout when available. Record architecture and severity counts. Scanner findings require review of affected packages, available patches and runtime exposure.
+
+### Task 004 verification record
+
+Verified on macOS 27.3.1 ARM64 with Docker Desktop Engine and CLI 29.9.3, Compose v5.7.1 and Linux ARM64 images. The manifests include AMD64. An AMD64 runtime and a separate Compose v2 binary were not tested.
+
+- Go 1.27.3 tests, race detection, vet, formatting and compilation passed. The native process listened only on loopback. Node 26.13.1 and npm 11.20.0 passed clean installation, lint, type checking, formatting and build. Native dev and preview returned HTTP 200 on loopback. The Node 26.15.1 container build installed the unchanged dependency set with npm ci.
+- Quiet validation rejected missing and empty passwords. Alternate ports kept the loopback address. The filtered build contexts contained only the expected four Go/module files and fifteen frontend source/configuration files. No test password appeared in image histories or application environments.
+- Both images built. The standalone frontend served HTTP 200 with the other services stopped. Chrome loaded CSS, both fonts and the inline SVG. Theme persistence, sidebar toggling, skip navigation and drawer keyboard behavior worked at the tested sizes with no console errors, hydration warnings or failed assets.
+- All services became healthy. The host received HTTP 200 and the expected JSON from the API. Runtime inspection confirmed fixed loopback publication, no PostgreSQL publication, working service DNS, no privileged or host-mounted containers and read-only application roots. PID 1 ran as UID 65532, 1000 and 70 for backend, frontend and PostgreSQL respectively.
+- PostgreSQL 18.7 rejected a wrong password and accepted an authenticated TCP query returning 1 and the expected database. The cluster identifier survived recreation and down/up with the same named volume. No test tables were needed.
+- Restart restored health. Docker delivered SIGTERM to both applications. The API logged graceful shutdown and exited 0. Next.js exited 143, its installed server's explicit SIGTERM cleanup status. PostgreSQL handled SIGINT and exited 0. The verification projects were brought down without deleting volumes.
+- The final cached build took 4.25 seconds on this host. Docker image inspect reported 27.9 MB for backend, 276.2 MB for frontend and 439.9 MB for PostgreSQL, using decimal units. These observations are not performance targets.
+- npm audit found zero known vulnerabilities. Docker Scout 1.28.0 found none in the final ARM64 application images. The pinned PostgreSQL image had 4 critical, 33 high, 26 medium and 3 low findings. Scout associated them with the Go standard library and x/sys in the official gosu layer. Track upstream image updates, review and rescan before wider use. The scan alone does not establish exploitability or security.
+
 ## Frontend shell regression checks
 
 After `npm ci` in `frontend/`, run `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build` and `npm audit`. Start `npm run dev` with a fresh browser profile at [the local address](http://127.0.0.1:3000/). No Go process or target service is needed.
