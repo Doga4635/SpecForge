@@ -14,7 +14,7 @@ Phase 1 is complete. Phase 2 is in progress. Phases 3–13 are planned. Each pha
 
 ## 2. Project Foundation
 
-The [backend foundation](../README.md) now includes a standard-library Go server, validated settings, JSON lifecycle logs, bounded shutdown, a liveness route and tests. Frontend tooling, local containers and repository CI remain open.
+The [backend foundation](../README.md) now includes a standard-library Go server, validated settings, JSON lifecycle logs, bounded shutdown, a liveness route and tests. The Next.js foundation includes strict TypeScript, local fonts, shared theme tokens, a responsive Overview shell and npm checks. Local containers and repository CI remain open. Phase 8 covers the actual dashboard journeys.
 
 - **Objective** — Establish a reproducible build and verification path.
 - **Dependencies** — Phase 1 approval, module identity and toolchain decisions.

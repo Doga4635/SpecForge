@@ -1,6 +1,21 @@
 # Testing strategy
 
-The backend currently tests configuration, HTTP liveness routing and cancellation during serving. Run `make test` at the repository root. The remaining suites below are planned. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
+The backend currently tests configuration, HTTP liveness routing and cancellation during serving. Run `make test` at the repository root. The frontend shell has the regression checks below. Engine, persistence and end-to-end product suites remain planned. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
+
+## Frontend shell regression checks
+
+After `npm ci` in `frontend/`, run `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build` and `npm audit`. Start `npm run dev` with a fresh browser profile at [the local address](http://127.0.0.1:3000/). No Go process or target service is needed.
+
+1. At 1440×900 expect dark mode, the Overview heading and one current navigation link. Verify that the six planned items offer no actions. Collapse the sidebar and expand it again.
+2. Tab to the skip link and press Enter. Focus must reach the main landmark. Toggle the theme with the keyboard and reload. Check that light mode persists and that focus remains visible in each theme.
+3. At 768×1024 and 390×844 the sidebar yields to a menu button. Open the drawer with Enter. Focus should start at Close navigation, cycle inside the drawer with Tab and return to the trigger after Escape.
+4. Check for horizontal document overflow, clipped text, browser errors and hydration warnings. Emulate reduced motion and inspect transition duration. Compare foreground and background luminance for normal text, highlights and focus outlines after token changes.
+
+### Task 003 verification record
+
+The clean install, lint, type check, formatting check, production build and backend Make checks passed. npm audit reported zero known vulnerabilities. A temporary Chrome DevTools Protocol check exercised the development server at the three sizes above. Dark default, light persistence, sidebar resizing, skip navigation, keyboard theme selection, mobile focus containment, Escape and focus restoration worked. The final pass recorded no document overflow, console errors or hydration warnings. A reduced-motion button reported zero transition duration.
+
+The focus outline measured 2px in both themes. Calculated contrast exceeded 6:1 for muted text and highlights on their shell surfaces and 6.6:1 for the tested focus ring pairs. This is a spot check. Other browser engines, physical touch devices and screen readers remain unverified. No browser runner is installed in the repository.
 
 ## Unit and fixture tests
 

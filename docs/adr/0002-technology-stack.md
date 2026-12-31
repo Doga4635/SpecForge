@@ -2,7 +2,7 @@
 
 ## Status
 
-Approved stack and backend foundation. Third-party libraries remain candidates.
+Approved stack and backend and frontend foundations. Remaining backend candidates are open for review.
 
 ## Context
 
@@ -13,6 +13,15 @@ SpecForge needs bounded HTTP execution, relational history, a technical web UI a
 Use a monorepo with Go, Next.js and TypeScript, PostgreSQL, Tailwind CSS and shadcn/ui, Docker and Docker Compose, and GitHub Actions. Keep AI post-MVP. Repository checks can start during foundation. Customer-facing CI/CD integrations follow the MVP.
 
 Task 002 approves a single Go 1.27 module at `github.com/Doga4635/SpecForge/backend`, environment configuration, net/http routing, log/slog logging and testing with net/http/httptest. These standard packages cover the current liveness service without external dependencies.
+
+### Task 003 frontend selection
+
+Use the stable npm release of Next.js 16.5.3 evaluated for this task, React and React DOM 19.3.1 and strict TypeScript 6.0.3. The installed Node.js 26.13.1 satisfies the Next minimum of 20.9 and ESLint 10 requirements. npm 11.20.0 produced the [lockfile](../../frontend/package-lock.json). Use npm ci after checkout. No global toolchain change is required.
+
+- Tailwind CSS and its PostCSS adapter 4.3.5 use CSS-first tokens. The [manual shadcn/ui setup](https://ui.shadcn.com/docs/installation/manual) uses [Tailwind v4 and React 19](https://ui.shadcn.com/docs/tailwind-v4), local component source and components.json. No runtime shadcn package or CLI is required. Radix Dialog 1.3.8 underpins Sheet. clsx 2.1.1 and tailwind-merge 3.7.3 compose classes.
+- Lucide React 1.98.0 supplies icons. next-themes 0.4.6 handles persistence. Fontsource variable Inter and JetBrains Mono 6.0.2 supply local files to next/font/local without contacting a font CDN during builds.
+- ESLint 10.17.0 runs the Next 16.5.3 Core Web Vitals plugin, typescript-eslint 8.79.0 and React Hooks 7.1.1 directly. The bundled Next preset pulled plugins declaring support only through ESLint 9. The direct configuration avoids incompatible peers and the unsupported ESLint 9 release. TypeScript 7 exceeded the lint tooling's supported range of versions below 6.1. Prettier 3.10.3 handles formatting separately.
+- Keep [next-env.d.ts](https://nextjs.org/docs/app/api-reference/config/typescript) generated and ignored. Framework agent file generation and experimental upgrade reminders are disabled to preserve the repository's own instructions. The local npm server and build scripts disable Next telemetry.
 
 ## Alternatives considered
 
@@ -37,7 +46,7 @@ One repository eases coordinated changes. Two language toolchains and container-
 
 ## Consequences
 
-Evaluate candidates in their owning phase. Record maintenance, licensing, security, compatibility and test evidence before adoption. Track manifests, checksums and lockfiles. No third-party versions are selected here. No additional broker, cache cluster or orchestration platform is planned.
+Evaluate candidates in their owning phase. Record maintenance, licensing, security, compatibility and test evidence before adoption. Track manifests, checksums and lockfiles. Backend library candidates remain unversioned. No additional broker, cache cluster or orchestration platform is planned.
 
 ## Revisit when
 

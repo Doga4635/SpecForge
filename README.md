@@ -4,7 +4,29 @@
 
 SpecForge is a planned developer tool for turning OpenAPI descriptions into repeatable tests and explaining where actual API responses diverge from the contract.
 
-**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The testing engine, persistence, dashboard, demo, CLI and automation are planned. AI assistance is reserved for after the MVP.
+**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. The testing engine, persistence, interactive dashboard workflows, demo, CLI and automation are planned. AI assistance is reserved for after the MVP.
+
+## Inspect the local frontend
+
+Use Node.js 26 and npm 11 with a POSIX shell and Make. The verified versions are Node.js 26.13.1 and npm 11.20.0. From the repository root run
+
+```sh
+make frontend-install
+make frontend-dev
+```
+
+Open [the workspace](http://127.0.0.1:3000/) and stop it with Ctrl+C. The frontend runs independently of Go. Only Overview is available. Expand or collapse the desktop sidebar, open the navigation drawer on smaller screens, or switch themes using the sun or moon button. The default is dark. A theme change persists in this browser. Planned items are labels with no destination. There is no upload, testing or backend connection.
+
+| Repository root | Equivalent inside `frontend/` |
+| --- | --- |
+| `make frontend-install` | `npm ci` |
+| `make frontend-dev` | `npm run dev` |
+| `make frontend-lint` | `npm run lint` |
+| `make frontend-typecheck` | `npm run typecheck` |
+| `make frontend-fmt-check` | `npm run format:check` |
+| `make frontend-build` | `npm run build` |
+
+Inside `frontend/`, use `npm run format` to apply Prettier, `npm audit` to inspect reported vulnerabilities and `npm run start` to preview a completed build from `.next/` after stopping the dev server. Both servers bind to loopback. These commands support local development only. See the [stack decisions](docs/adr/0002-technology-stack.md) and [browser checks](docs/testing-strategy.md).
 
 ## Run the local backend
 
@@ -52,7 +74,7 @@ The MVP also includes automated tests and a reproducible local demo.
 
 ## Architecture and approved stack
 
-A monorepo will hold a Go modular monolith and a Next.js dashboard written in TypeScript with Tailwind CSS and shadcn/ui. The dashboard calls a REST API. Go application services coordinate a reusable core engine and a PostgreSQL adapter. The future CLI can reuse the engine independently. Docker and Docker Compose support local development. GitHub Actions will verify the repository.
+This monorepo is designed for a Go modular monolith and a Next.js dashboard written in TypeScript with Tailwind CSS and shadcn/ui. The dashboard calls a REST API. Go application services coordinate a reusable core engine and a PostgreSQL adapter. The future CLI can reuse the engine independently. Docker and Docker Compose support local development. GitHub Actions will verify the repository.
 
 ## Roadmap
 

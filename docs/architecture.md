@@ -2,6 +2,28 @@
 
 The current backend consists of the API entry point, environment configuration and HTTP liveness handler. The diagrams and remaining packages describe planned architecture.
 
+## Current frontend
+
+The frontend is a standalone Next.js App Router application. No browser request is made to the Go service. The future API flow below remains planned.
+
+| Path under `frontend/src/` | Responsibility |
+| --- | --- |
+| `app/` | Server-rendered layout, metadata, local fonts, Overview, static workflow illustration and global styles |
+| `components/layout/` | Sidebar, header, current route and mobile navigation |
+| `components/providers/` | next-themes configuration |
+| `components/ui/` | Local shadcn/ui Button and Sheet adapted for this shell |
+| `lib/utils.ts` | Merge conditional Tailwind classes |
+
+The layout passes server-rendered children through the interactive shell. Only theme management and navigation need a client boundary. Overview is the sole route. Planned items are static list entries. A small sidebar avoids the full shadcn Sidebar state, menu and persistence machinery for a single route. At widths below 64rem, a modal Sheet handles focus containment, Escape and focus restoration. Sidebar state is transient.
+
+### Theme and typography
+
+The class on the root element selects semantic CSS variables in [globals.css](../frontend/src/app/globals.css). Tailwind exposes the same roles through inline theme mappings. Use the spacing scale, 8px controls and 12px panel radii. Inter is the interface face and JetBrains Mono is for technical labels and values. Next serves the Latin variable fonts from installed packages. Other scripts use system fallbacks.
+
+Dark mode keeps the approved navy, surface, violet, cyan and foreground. Lighter violet highlights (#B59AFF) improve small text on dark surfaces. Light mode uses cool gray backgrounds, white panels and darker violet (#6431C7) for emphasis. Focus rings are independent of action colors. The static vector illustration has its own decorative shades. The layered mark is temporary.
+
+next-themes applies a dark default before hydration and stores only the theme choice under `specforge-theme`. System mode is disabled. CSS controls which theme icon and accessible label appear. Hydration suppression is scoped to the root element whose class the theme script updates. The application has no credential storage, analytics or API client.
+
 ## Context and approach
 
 Engineers use a browser dashboard to inspect specifications and initiate runs against authorized test APIs. The Next.js frontend calls a Go REST API. The backend is a [modular monolith](adr/0001-modular-monolith.md) with one application boundary, a reusable engine and PostgreSQL persistence. The test target is outside the trust boundary. Import must work offline.
