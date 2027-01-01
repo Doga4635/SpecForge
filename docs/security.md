@@ -2,6 +2,12 @@
 
 These controls are design requirements. The native API defaults to loopback binding and enforces finite timeouts. Specification processing and target execution remain planned. No security audit has been performed. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
 
+## CI trust boundary
+
+Use the [read-only verification workflow](../.github/workflows/ci.yml) for untrusted PR code on isolated hosted runners. Do not supply deployment keys or repository secrets. Mask the random PostgreSQL password before exporting it for the job. Keep unfiltered Docker inspection, resolved configuration, raw scan inputs and environment files out of artifacts. The seven-day reports contain filtered findings and image identity. Protect workflow changes through review. No CI result authorizes outbound test execution or substitutes for the future SSRF controls.
+
+The [gate and exception policy](security-exceptions.md) applies to Go, npm and container checks. Review [PostgreSQL and shared base findings](postgres-findings.md) before accepting Phase 2. Scanner disagreement requires investigation. No image, component or unfixed advisory is exempt.
+
 ## Local container boundary
 
 - The API accepts only loopback addresses by default. The literal IPv4 wildcard requires both HTTP_HOST=0.0.0.0 and HTTP_ALLOW_NON_LOOPBACK=true. Do not use that pair in a native shell. APP_ENV changes no permissions. Other non-loopback literals, DNS names except localhost, IPv6 zones and invalid boolean strings are rejected.

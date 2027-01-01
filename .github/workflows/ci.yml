@@ -1,0 +1,138 @@
+name: Foundation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Format, vet, test, race, module consistency and build
+        run: make backend-check
+      - name: Scan backend call paths
+        working-directory: backend
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          govulncheck -version
+          govulncheck ./...
+      - name: Backend summary
+        if: always()
+        run: echo "Go 1.27.5 checks and govulncheck — ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: make frontend-install
+      - name: Lint, typecheck, format, build and check lockfile
+        run: make frontend-check
+      - name: Report all npm findings and gate production dependencies
+        working-directory: frontend
+        run: |
+          npm audit --audit-level=none
+          npm audit --omit=dev --audit-level=high
+
+  containers:
+    name: Containers and image security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: sf-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_DISABLE_ENV_FILE: '1'
+      COMPOSE_FILE: docker-compose.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Linux AMD64 and Docker
+        run: |
+          test "$(uname -sm)" = "Linux x86_64"
+          docker version
+          docker compose version
+          test "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')" = linux/amd64
+      - name: Prepare isolated database credentials
+        id: prepare
+        run: |
+          password=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+      - run: bash scripts/ci/test-diagnostics.sh
+      - name: Validate configuration and build pinned images
+        run: |
+          make docker-config
+          make docker-build
+          docker compose pull postgres
+          docker compose create --no-build
+        id: images
+      - name: Verify frontend Node startup
+        run: bash scripts/ci/diagnose.sh preflight
+      - name: Start and check services
+        run: |
+          make docker-up
+          make smoke-test
+      - name: Verify shutdown and restart
+        run: bash scripts/ci/lifecycle.sh
+      - name: Diagnose service failures without dumping configuration
+        if: failure() && steps.prepare.outcome == 'success'
+        timeout-minutes: 1
+        run: bash scripts/ci/diagnose.sh
+      - name: Install verified Trivy 0.77.0
+        id: trivy
+        if: "!cancelled() && steps.images.outcome == 'success'"
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 2 --max-time 180 \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tgz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz' | sha256sum -c -
+          tar xzf trivy.tgz trivy
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Scan created image IDs and enforce severity policy
+        if: "!cancelled() && steps.trivy.outcome == 'success'"
+        id: scan
+        run: bash scripts/ci/scan-images.sh "$RUNNER_TEMP/image-reports"
+      - name: Retain only image findings and scanner metadata
+        if: always() && steps.scan.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-reports/*.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Remove only the disposable CI project
+        if: always() && steps.prepare.outcome == 'success'
+        run: |
+          [[ "$COMPOSE_PROJECT_NAME" =~ ^sf-ci-[0-9]+-[0-9]+$ ]]
+          docker compose down --volumes --remove-orphans

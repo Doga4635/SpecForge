@@ -87,6 +87,17 @@ Use injected DNS answers and recording dialers. Never contact real metadata endp
 - Exercise oversized uploads, YAML aliases, deep graphs, excessive candidate attempts, slow responses, decompression limits and concurrent run ceilings with bounded synthetic fixtures.
 - Seed fake secrets in nested input, headers, URLs, errors and responses. Search logs, traces, reports and browser output for markers. Confirm hostile markup stays inert and foreign project identifiers cannot retrieve data.
 
+## Task 005 local verification
+
+The [CI guide](ci.md) covers job details, local reproduction and maintenance. Phase 2 awaits owner review, security decisions and the first successful hosted Linux AMD64 run.
+
+- On macOS ARM64, Go 1.27.3 passed formatting, vet, tests, race checks, module consistency and build. An isolated unformatted file and a deliberately failing test both caused nonzero Make exits. No go.sum was generated.
+- govulncheck 1.11.0 identified GO-2026-7052, GO-2026-7038 and GO-2026-6859 in standard-library call paths with Go 1.27.3. That scan failed. The 1.27.5 toolchain passed module checks, vet, tests, race detection, build and source scan. Task 006 supersedes the original minimum. Static paths do not demonstrate exploitability.
+- Node 26.13.1 and npm 11.20.0 passed npm ci, lint, type checking, formatting, build and the lockfile check. Full and production audits reported zero findings. The container build exercised Node 26.15.1.
+- Docker 29.9.3 and Compose 5.7.1 passed quiet validation, both builds, pull, health and actual runtime checks. The disposable Linux ARM64 project passed the API, Overview, eleven static assets and TCP PostgreSQL checks before and after the lifecycle script. The high-severity gate returned status 2. The local failure-path cleanup removed both temporary projects and their disposable volumes only.
+- Trivy 0.77.0 with the December 31, 2026 database reported 3 high, 6 medium and 3 low findings in each application image. The three high rows per image represent CVE-2026-124747 across related Alpine BusyBox packages. PostgreSQL had 1 critical, 32 high, 38 medium, 7 low and 1 unknown. Trivy warned that Alpine 3.25 was absent from its EOL list. See the [per-advisory review](postgres-findings.md).
+- actionlint 1.7.12 validated the YAML and Actions syntax. Bash syntax checks passed. Each pinned action was checked against the upstream release, tag reference and action metadata. The Linux scanner archive checksum was verified. Hosted execution, hosted cache behavior, artifact upload, scheduling and branch protection remain unverified. No new browser run was required for this task.
+
 ## CI and future work
 
 As each component lands, add GitHub Actions checks for formatting, static analysis, type checks, unit tests, deterministic snapshots and builds. Run isolated integration jobs with disposable services and browser tests once available. Use minimal permissions, no external target credentials and sanitized artifacts. Report skipped jobs explicitly. Require applicable checks before release. Repository CI is independent of post-MVP consumer integrations.
@@ -94,3 +105,75 @@ As each component lands, add GitHub Actions checks for formatting, static analys
 During MVP verification, record fixture sizes, runner details, repeated timings, memory and allocations for import and generation. Establish budgets only after reviewing variance. Review all FR and NFR rows against test results or manual evidence, including accessibility and dependency direction.
 
 Later, add bounded fuzzing and property-based checks for parser termination, normalization stability, valid baseline generation, mutation intent and never dialing denied destinations. Keep minimized, sanitized failures as regression fixtures.
+
+## Task 006 verification
+
+The owner's Foundation CI #1 record for [PR #1](https://github.com/Doga4635/SpecForge/pull/1) shows backend and frontend success. The container job built images and reached healthy API and PostgreSQL, then frontend exited 127 at startup. Restart, Trivy and retention were skipped. Cleanup succeeded. A new native hosted AMD64 run and owner decisions remain required.
+
+### Reproduce the original fault
+
+From the repository root at the Task 006 working tree, use an unused diagnostic tag on a Docker engine with AMD64 support. The original Dockerfile at 195d416 used plain Alpine, copying Node, libgcc and libstdc++.
+
+```sh
+git show 195d416:frontend/Dockerfile | docker build --platform linux/amd64 -f - -t sf006-original:amd64 frontend
+docker run --rm --platform linux/amd64 --network none --read-only sf006-original:amd64 sh -c 'command -v node; ls -l server.js; ldd /usr/local/bin/node; node --version'
+docker run --rm --platform linux/amd64 --network none --read-only sf006-original:amd64
+```
+
+Under Docker Desktop emulation the executable and /app/server.js existed. The musl loader emitted `Error loading shared library libatomic.so.1: No such file or directory (needed by /usr/local/bin/node)` and `Error relocating /usr/local/bin/node: __atomic_compare_exchange: symbol not found`. The default command exited 127 before JavaScript could load. Original ARM64 ldd did not require libatomic and Node started. The official AMD64 base resolves it under /usr/lib. This confirms the local defect and explains the hosted symptom. The filtered hosted logs cannot independently identify the missing file.
+
+### Results on 2026-12-31
+
+- macOS ARM64, Go 1.27.5, Node 26.13.1 and npm 11.20.0 passed the [native checks](ci.md#local-reproduction) including race, static build, govulncheck 1.11.0 and both audits with zero reported vulnerabilities. No browser interaction retest. UI, fonts and lockfile unchanged.
+- Docker Desktop Engine 29.9.3 and Compose 5.7.1 passed quiet configuration, builds, preflight, Node v26.15.1, health, runtime isolation, Overview HTTP 200, 11 local assets, API and authenticated SQL before and after restart on native Linux ARM64 and emulated Linux AMD64. Verified manifest architectures. API and database exited 0, frontend 143, no OOM. Both isolated stacks and volumes were removed. An AMD64 APK transfer failed initially and succeeded on retry. A local rebuild left stale container IDs, so verification used fresh projects with matching images.
+- Docker image inspect sizes in decimal MB went from 276.2 to 310.9 on ARM64 and 267.7 to 303.2 on AMD64. Keeping npm in the official runtime produced 23 high, 14 medium and 5 low ARM64 findings including bundled tar and promzard. Removing the unused tools fixed those runtime findings. Lower layers retain their size.
+- Trivy 0.77.0 used the still-valid 2026-12-31 07:08 UTC snapshot, next update January 1 at 07:08 UTC. Fresh mirror and GHCR downloads failed. Trivy warned Alpine 3.25 was absent from its EOL list. Original frontend on both platforms and Task 005 ARM64 backend each had 3 high, 6 medium and 3 low. No original AMD64 backend baseline. [Alpine SecDB](https://secdb.alpinelinux.org/v3.25/main.json) lists CVE-2026-124747 fixed at 1.38.0-r12. Both official application base indexes still shipped r9. Verified r13 availability for x86_64 and aarch64 and pinned busybox, busybox-binsh and ssl_client. Both rebuilt applications reported zero findings on both architectures.
+- The initial local Docker index lookup selected ARM64 for emulated PostgreSQL. After correcting platform selection, stopped-container scans returned status 2 on both architectures. PostgreSQL alone had 1 critical, 32 high, 38 medium, 7 low and 1 unknown per platform. See [individual proposals](postgres-findings.md#task-006-proposed-exceptions). No bypass is authorized.
+- actionlint 1.7.12, Bash syntax and synthetic secret filtering checks passed. Hosted artifact handling, cleanup after the new failure paths and native hosted AMD64 remain pending.
+
+### Repeat in an isolated project
+
+Run the native checks in the CI guide. Then use Bash from the repository root with Docker, Python 3, jq, Trivy 0.77.0 and a current database. Repeat with amd64 on a capable host. Review the printed reports directory even when the final gate fails.
+
+```bash
+(
+  set -euo pipefail
+  export DOCKER_DEFAULT_PLATFORM=linux/arm64
+  export COMPOSE_PROJECT_NAME="sf-ci-$(date +%s)-$$" COMPOSE_DISABLE_ENV_FILE=1
+  export COMPOSE_FILE=docker-compose.yml SPECFORGE_DISPOSABLE=1
+  export FRONTEND_PORT=0 BACKEND_PORT=0
+  POSTGRES_PASSWORD=$(openssl rand -hex 32)
+  export POSTGRES_PASSWORD
+  reports=$(mktemp -d)/reports
+  echo "$reports"
+  trap 'docker compose down --volumes --remove-orphans' EXIT
+  bash scripts/ci/test-diagnostics.sh
+  make docker-config
+  make docker-build
+  docker compose pull postgres
+  docker compose create --no-build
+  bash scripts/ci/diagnose.sh preflight
+  make docker-up
+  make smoke-test
+  bash scripts/ci/lifecycle.sh
+  bash scripts/ci/scan-images.sh "$reports"
+)
+```
+
+## Task 007 hosted verification
+
+On 2027-01-01 [PR #1 run 53115846068](https://github.com/Doga4635/SpecForge/actions/runs/53115846068) tested head `cfc5098130392d6cfd1867481213a04bf744deb8` on Ubuntu 24.04 Linux AMD64. Checkout logged synthetic merge `ade143f` into `d9f064f`. Backend and frontend jobs passed, including Go formatting, vet, tests, race, module checks, build and govulncheck, npm ci, lint, type checking, formatting, build, lockfile and audits.
+
+The [container job](https://github.com/Doga4635/SpecForge/actions/runs/53115846068/job/164479805299) passed architecture, diagnostics, configuration, pinned builds, Node preflight, service health, HTTP, runtime controls, authenticated SQL, shutdown and restart checks. The AMD64 startup regression is resolved for these builds. The image gate exited 2. Artifact upload and disposable cleanup passed.
+
+Downloaded [artifact 18392570591](https://github.com/Doga4635/SpecForge/actions/runs/53115846068/artifacts/18392570591) (ZIP SHA-256 `b2be36ce8c8d7eaa17bef734241f1d8c1ad6399cd884bac702f065d9cac81b10`, seven-day retention). Each report had architecture amd64 and matching image and scanned IDs. Application repository digests were null. The PostgreSQL index matched Compose and the AMD64 manifest referenced the reported config.
+
+| Service | Hosted config SHA-256 | Findings |
+| --- | --- | --- |
+| Backend | `c7a1eaf64f89045eba5e2381ceb69cfd46650238b8e4031e9a27f3e608f8a79b` | 0 |
+| Frontend | `b2945bb667340df7289f0b836c3ef0fa5e1806d2a40a0eec483aeeafa8dcb777` | 0 |
+| PostgreSQL | `3489980cd9c3fb65e251bedfaf4d04da2c088b63580c2c161c03bca50c589938` | 79 including 33 blockers |
+
+Trivy 0.77.0 downloaded schema 2 at 2027-01-01 08:55:35 UTC. UpdatedAt was 2026-12-31 07:08:14 UTC and NextUpdate was 2027-01-01 07:08:14 UTC. The download was already 1 h 47 min past the advertised refresh time. The script checks version and presence of UpdatedAt, without comparing NextUpdate to scan time. Treat this as dated evidence only. Require a current snapshot and repeat all gates before sign-off. See the [individual comparison](postgres-findings.md#task-007-owner-review).
+
+Task 007 reused the hosted application checks and Task 006 cross-platform builds because no application, build or workflow input changed. Locally, actionlint, Bash syntax, diagnostic filtering, quiet Compose validation, relative Markdown links and proposal coverage checks passed. The [eight PostgreSQL scans and lifecycle tests](postgres-findings.md#official-image-comparison-on-2027-01-01) used disposable projects and the same dated DB for comparison. No new application scan or hosted run was triggered.

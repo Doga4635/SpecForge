@@ -59,3 +59,20 @@ docker-logs:
 docker-restart:
 	docker compose restart
 	docker compose up -d --wait --wait-timeout 120
+
+.PHONY: race-test backend-check frontend-check check smoke-test
+
+race-test:
+	cd backend && go test -race ./...
+
+backend-check: fmt-check vet test race-test
+	cd backend && go mod tidy -diff && go mod verify
+	cd backend && CGO_ENABLED=0 go build -trimpath -o bin/api ./cmd/api
+
+frontend-check: frontend-lint frontend-typecheck frontend-fmt-check frontend-build
+	git diff --exit-code -- frontend/package-lock.json
+
+check: backend-check frontend-check
+
+smoke-test:
+	python3 scripts/ci/smoke-test.py

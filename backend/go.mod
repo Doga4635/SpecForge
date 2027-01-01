@@ -1,3 +1,3 @@
 module github.com/Doga4635/SpecForge/backend
 
-go 1.27.3
+go 1.27.5

@@ -29,14 +29,20 @@ The Dockerfiles and Compose file pin official multi-platform index digests along
 
 | Role | Tag | Reason |
 | --- | --- | --- |
-| Go build | golang:1.27.5-alpine | Patched 1.27 builder after Scout flagged the initial 1.27.3 standard library. The module still requires Go 1.27.3. |
-| API and frontend runtime base | alpine:3.25 | CA bundle and BusyBox wget for the existing health endpoint. No compiler or extra probe executable. |
-| Node builder and source of runtime binary | node:26.15.1-alpine | [Node 26 LTS](https://nodejs.org/en/about/previous-releases) and matching musl environments for the locked native packages. |
+| Go build | golang:1.27.5-alpine | Patched 1.27 builder after Scout flagged the initial 1.27.3 standard library. Task 006 aligns the module minimum with this patch. |
+| API runtime base | alpine:3.25 | CA bundle and BusyBox wget for the existing health endpoint. No compiler or extra probe executable. |
+| Node build and runtime | node:26.15.1-alpine | [Node 26 LTS](https://nodejs.org/en/about/previous-releases) and matching musl environments for the locked native packages. |
 | Database | postgres:18-alpine | Official initialization and versioned PGDATA. The initial Debian variant had substantially more Scout findings. |
 
 The API build caches module downloads and Go compilation, disables cgo and trims local paths. A scratch or distroless runtime would omit shell tooling but require a separate HTTP probe or application change. Debian slim offers glibc compatibility and wider system tooling at a larger footprint. Alpine uses musl, so future native libraries and database collation requirements need reevaluation.
 
-The Node image installs the lockfile with npm ci before copying application sources. The container build alone sets NEXT_STANDALONE=1 to enable [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output). Copy the traced server, runtime dependencies, static assets and optional public directory into a fresh Alpine stage with Node and its two required shared libraries from the matching official Node image. This excludes npm and its build-time dependency tree. Recheck the Alpine versions, ldd output and browser assets when updating the Node pin. Native development and preview retain next dev and next start on loopback. No application dependency versions changed.
+The Node image installs the lockfile with npm ci before copying application sources. The container build alone sets NEXT_STANDALONE=1 to enable [Next.js standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output). Task 006 uses a fresh stage from the same official Node base for the traced server, dependencies, local assets and public directory. Manually extending the smaller Alpine copy list would require tracking architecture-specific dependencies across releases. The official image owns the loader and libraries. Remove npm and npx from the runtime filesystem because the standalone server does not use them and bundled packages added high findings. Lower image layers still cost space. Both application runtimes pin three signed Alpine BusyBox packages until the official indexes contain the fix. Exact revisions can disappear from mirrors, in which case builds fail and require a reviewed refresh. Recheck the Alpine versions, ldd output and browser assets when updating the Node pin. Native development and preview retain next dev and next start on loopback. No application dependency versions changed.
+
+### Task 005 verification tooling
+
+Use [GitHub-hosted Ubuntu 24.04 x64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and the same Go 1.27.5 and Node 26.15.1 versions as the builders. Task 006 raises only the Go minimum. [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) and [GO-2026-7038](https://pkg.go.dev/vuln/GO-2026-7038) require 1.27.5 and [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859) requires 1.27.4 on this line. Automatic selection may obtain a newer toolchain. Use GOTOOLCHAIN=local with the installed CI patch to verify the minimum offline. The existing app has no third-party Go dependencies. Disable setup-go caching until there is a checksum file. Cache npm downloads using the frontend lockfile.
+
+Use [govulncheck](https://go.dev/doc/security/vuln/) for Go call-path evidence and npm audit for both production and development dependencies. [Trivy](https://github.com/aquasecurity/trivy/releases/tag/v0.77.0) supports a checksum-pinned Linux AMD64 CLI, local Docker image IDs, a public database and JSON output without a paid account. Docker Scout remains useful for comparison. Different severity sources and package matching make counts non-interchangeable. One workflow shares build and scan work in the same disposable runner without publishing images. See [maintenance guidance](../ci.md) for refresh and review.
 
 ## Alternatives considered
 

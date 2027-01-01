@@ -4,7 +4,13 @@
 
 SpecForge is a planned developer tool for turning OpenAPI descriptions into repeatable tests and explaining where actual API responses diverge from the contract.
 
-**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. The testing engine, persistence, interactive dashboard workflows, demo, CLI and automation are planned. AI assistance is reserved for after the MVP.
+**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. [Hosted Linux AMD64 checks](docs/testing-strategy.md#task-007-hosted-verification) passed functionally. PostgreSQL image findings still block approval. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
+
+## Verify the foundation
+
+Run `make frontend-install` followed by `make check` from the repository root for native Go and frontend checks. With the local stack running, `make smoke-test` verifies HTTP behavior, static assets, PostgreSQL and container controls without stopping services.
+
+[Foundation CI](.github/workflows/ci.yml) checks main pushes, PRs targeting main, manual dispatches and weekly schedules. See the [CI guide](docs/ci.md), [verification record](docs/testing-strategy.md) and [security gates](docs/security-exceptions.md). The latest local ARM64 image scan found blocking issues. No exceptions are approved. Phase 2 remains open.
 
 ## Run the local stack
 
@@ -45,7 +51,7 @@ Inside `frontend/`, use `npm run format` to apply Prettier, `npm audit` to inspe
 
 ## Run the local backend
 
-Use a stable Go 1.27 installation (1.27.3 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and uses only the standard library. Run these commands from the repository root.
+Use a stable Go 1.27 installation (1.27.5 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and uses only the standard library. Run these commands from the repository root.
 
 | Command | Effect |
 | --- | --- |
@@ -90,7 +96,7 @@ The MVP also includes automated tests and a reproducible local demo.
 
 ## Architecture and approved stack
 
-This monorepo is designed for a Go modular monolith and a Next.js dashboard written in TypeScript with Tailwind CSS and shadcn/ui. The planned dashboard will call a REST API. Go application services will coordinate a reusable core engine and a PostgreSQL adapter. The future CLI can reuse the engine independently. Docker and Docker Compose support local development. GitHub Actions will verify the repository.
+This monorepo is designed for a Go modular monolith and a Next.js dashboard written in TypeScript with Tailwind CSS and shadcn/ui. The planned dashboard will call a REST API. Go application services will coordinate a reusable core engine and a PostgreSQL adapter. The future CLI can reuse the engine independently. Docker and Docker Compose support local development. GitHub Actions is configured for repository verification.
 
 ## Roadmap
 
