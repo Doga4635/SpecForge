@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scan only the local IDs of the running services. Keep raw metadata out of artifacts.
+# Scan only the local IDs of the created services. Keep raw metadata out of artifacts.
 set -euo pipefail
 reports=${1:?Provide a new report directory}
 mkdir "$reports"
@@ -11,20 +11,35 @@ trivy version --format json > "$reports/scanner.json"
 jq -e '.Version == "0.77.0" and .VulnerabilityDB.UpdatedAt != null' "$reports/scanner.json"
 
 scan() {
-    local name=$1 cid image arch
-    cid=$(docker compose ps -q "$name")
+    local name=$1 cid image arch manifest expected config
+    local -a source
+    cid=$(docker compose ps -aq "$name")
     image=$(docker inspect --format '{{.Image}}' "$cid")
     arch=$(docker image inspect --format '{{.Architecture}}' "$image")
+    source=(--image-src docker "$image")
+    expected=$image
+    # A multi-platform index can default to the host variant under emulation.
+    # Older engines with a single-platform store lack the manifest descriptor.
+    if manifest=$(docker inspect --format '{{json .ImageManifestDescriptor}}' "$cid" 2>/dev/null) &&
+        [[ $manifest != null && $(jq -r '.platform.architecture' <<< "$manifest") != "$arch" ]]; then
+        arch=$(jq -er '.platform.architecture' <<< "$manifest")
+        manifest=$(jq -er '.digest' <<< "$manifest")
+        [[ $manifest =~ ^sha256:[0-9a-f]{64}$ ]]
+        docker image save --platform "linux/$arch" -o "$work/$name.tar" "$image"
+        config=$(tar -xOf "$work/$name.tar" "blobs/sha256/${manifest#sha256:}")
+        expected=$(jq -er '.config.digest' <<< "$config")
+        source=(--input "$work/$name.tar" --platform "linux/$arch")
+    fi
     if [[ ${GITHUB_ACTIONS:-} == true && "$arch" != amd64 ]]; then
         echo "Unexpected hosted image architecture: $arch" >&2
         exit 1
     fi
-    trivy image "${flags[@]}" --scanners vuln --image-src docker --offline-scan \
-        --skip-db-update --ignorefile '' --format json --output "$work/$name.json" "$image"
-    jq -e --arg id "$image" --arg arch "$arch" '
+    trivy image "${flags[@]}" --scanners vuln --offline-scan \
+        --skip-db-update --ignorefile '' --format json --output "$work/$name.json" "${source[@]}"
+    jq -e --arg id "$expected" --arg image "$image" --arg arch "$arch" '
         if .Metadata.ImageID != $id or .Metadata.ImageConfig.architecture != $arch
            or (.Results | length) == 0 then error("Missing results or image mismatch") else
-        {image: $id, architecture: $arch, digests: .Metadata.RepoDigests,
+        {image: $image, scannedID: $id, architecture: $arch, digests: .Metadata.RepoDigests,
          findings: [.Results[] | .Target as $target | .Vulnerabilities[]? |
             {target: $target, VulnerabilityID, Severity, PkgName, InstalledVersion,
              FixedVersion, PrimaryURL, DataSource, SeveritySource}]} |

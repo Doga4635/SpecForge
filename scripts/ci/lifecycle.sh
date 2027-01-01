@@ -18,6 +18,6 @@ for service in backend frontend postgres; do
     esac
 done
 # Next.js uses 143 for SIGTERM. The Go API must have drained before Docker's SIGKILL.
-docker compose logs --since "$started" --no-color backend | grep -F '"msg":"HTTP server stopped"'
+docker compose logs --tail=40 --since "$started" --no-color backend | grep -F '"msg":"HTTP server stopped"' > /dev/null
 make docker-up
 make smoke-test

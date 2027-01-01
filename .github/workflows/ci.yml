@@ -89,19 +89,29 @@ jobs:
           password=$(openssl rand -hex 32)
           echo "::add-mask::$password"
           echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
+      - run: bash scripts/ci/test-diagnostics.sh
       - name: Validate configuration and build pinned images
         run: |
           make docker-config
           make docker-build
           docker compose pull postgres
+          docker compose create --no-build
+        id: images
+      - name: Verify frontend Node startup
+        run: bash scripts/ci/diagnose.sh preflight
       - name: Start and check services
         run: |
           make docker-up
-          make docker-ps
           make smoke-test
       - name: Verify shutdown and restart
         run: bash scripts/ci/lifecycle.sh
+      - name: Diagnose service failures without dumping configuration
+        if: failure() && steps.prepare.outcome == 'success'
+        timeout-minutes: 1
+        run: bash scripts/ci/diagnose.sh
       - name: Install verified Trivy 0.77.0
+        id: trivy
+        if: "!cancelled() && steps.images.outcome == 'success'"
         working-directory: ${{ runner.temp }}
         run: |
           curl --fail --silent --show-error --location --retry 2 --max-time 180 \
@@ -109,7 +119,8 @@ jobs:
           echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz' | sha256sum -c -
           tar xzf trivy.tgz trivy
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - name: Scan running image IDs and enforce severity policy
+      - name: Scan created image IDs and enforce severity policy
+        if: "!cancelled() && steps.trivy.outcome == 'success'"
         id: scan
         run: bash scripts/ci/scan-images.sh "$RUNNER_TEMP/image-reports"
       - name: Retain only image findings and scanner metadata
@@ -120,14 +131,6 @@ jobs:
           path: ${{ runner.temp }}/image-reports/*.json
           retention-days: 7
           if-no-files-found: error
-      - name: Diagnose service failures without dumping configuration
-        if: failure() && steps.prepare.outcome == 'success'
-        run: |
-          docker compose ps -a
-          docker compose logs --no-color --tail=40 | awk '
-            /HTTP server listening|HTTP server stopped|ready to accept connections/ {print $1, "lifecycle event", NR}
-            /ERROR|FATAL|failed|Error|panic/ {print $1, "error at log line", NR}
-          '
       - name: Remove only the disposable CI project
         if: always() && steps.prepare.outcome == 'success'
         run: |

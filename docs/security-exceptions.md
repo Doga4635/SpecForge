@@ -1,6 +1,6 @@
 # Security gates and exceptions
 
-**Approved exceptions: none. Proposed exceptions: none.** The [PostgreSQL review](postgres-findings.md) records open findings. It grants no waiver.
+**Approved exceptions: none.** [Task 006 proposals](postgres-findings.md#task-006-proposed-exceptions) await individual review and have no effect on CI. The [PostgreSQL review](postgres-findings.md) records open findings. It grants no waiver.
 
 ## Decision rules
 

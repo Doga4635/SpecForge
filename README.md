@@ -51,7 +51,7 @@ Inside `frontend/`, use `npm run format` to apply Prettier, `npm audit` to inspe
 
 ## Run the local backend
 
-Use a stable Go 1.27 installation (1.27.3 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and uses only the standard library. Run these commands from the repository root.
+Use a stable Go 1.27 installation (1.27.5 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and uses only the standard library. Run these commands from the repository root.
 
 | Command | Effect |
 | --- | --- |

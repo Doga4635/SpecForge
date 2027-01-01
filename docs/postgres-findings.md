@@ -10,7 +10,7 @@
 - The [official entrypoint](https://github.com/docker-library/postgres/blob/5f4fd2610c1a678ef1bc7ec2962e39f32d895387/18/alpine3.25/docker-entrypoint.sh) invokes [gosu](https://github.com/tianon/gosu/blob/1.20/main.go) when dropping privileges. The local entrypoint and `go version -m` on its extracted binary confirmed gosu 1.20, Go 1.24.6, CGO_ENABLED=0 and x/sys v0.1.0. PostgreSQL itself does not process SQL via that helper.
 - Every Go row below applies to **stdlib v1.24.6 in /usr/local/bin/gosu**. A govulncheck 1.11.0 binary symbol scan (Go DB dated December 16) reported no affected function matches. Binary analysis cannot prove absence of risk. Some advisories may be newer than its snapshot. Version detections can overstate reachability without being false package matches.
 - **Absent** means no affected package match in that binary analysis and no corresponding protocol or parsing step identified in the privilege switch. **OS** means the os package is present but affected os.Root functions were not matched. **Windows** is platform-inapplicable on the scanned Linux image. **CGo** needs the resolver excluded by the recorded build setting. These are triage conclusions, not waivers.
-- **FTP** applies to busybox, busybox-binsh and ssl_client at 1.38.0-r9. Trivy relates each to BusyBox source. No FTP resume operation was identified in the container startup or checks. The API health probe uses local HTTP without resume. The shell and SSL package rows do not establish three independent execution paths. Recheck if usage changes. The same advisory blocks both application images.
+- **FTP** applies to busybox, busybox-binsh and ssl_client at 1.38.0-r9. Trivy relates each to BusyBox source. No FTP resume operation was identified in the container startup or checks. The API health probe uses local HTTP without resume. The shell and SSL package rows do not establish three independent execution paths. Recheck if usage changes. The same advisory blocked both Task 005 application images.
 
 ## High and critical findings
 
@@ -66,3 +66,50 @@
 At review time 18-alpine3.25 and 18.7-alpine resolved to the same index as 18-alpine. The cached 18-bookworm image (index starting d010eedf02d9) reported 4 critical and 132 high package findings with the same Trivy snapshot. The 18-bookworm, 18-trixie and 18-alpine3.24 metadata all declared gosu 1.20. The latter two were metadata checks only. The current alpine:3.25 tag still matched the application runtime pin. Tag metadata alone cannot prove that the binary toolchain is the same. Changing libc or locale behavior also requires a storage compatibility review.
 
 No verified drop-in replacement resolved the blocking set. Keep the approved storage and initialization model. Monitor official Alpine rebuilds for BusyBox 1.38.0-r12 or later and a gosu rebuild with a supported patched Go version. Compare the exact candidates on both architectures, repeat the symbol check and smoke tests, then propose a reviewed digest update. Until then the [security policy](security-exceptions.md) blocks acceptance. Local-only publication reduces some exposure but cannot exclude threats from other services, mounted data or future configuration.
+
+## Task 006 proposed exceptions
+
+**Proposed only, all blocking.** Each cell in the two proposal columns below is a separate record for one package finding and one Linux manifest of the PostgreSQL 18.7 index above. Shared fields below apply to each record. The linked advisory, prerequisite and symbol evidence in the [review table](#high-and-critical-findings) are incorporated by CVE. Scout-only elevations are outside this gate.
+
+- ARM64 (A) manifest `sha256:b9b4c4309aca6f72bd8a820ebfd61a03fe45a1362d54c79e79aa11145ecf1fd1`. AMD64 (X) manifest `sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79`.
+- Proposed 2026-12-31 for isolated foundation checks only. Review by 2027-01-07 and expire 2027-01-21 UTC or earlier on evidence changes. Proposed accountable owner Doga4635. Track in [PR #1](https://github.com/Doga4635/SpecForge/pull/1). Approval date and link absent. Require owner confirmation and a tracking issue before activation.
+- Evidence from the [Task 006 scans](testing-strategy.md#task-006-verification) and both extracted binaries. Trivy 0.77.0, DB 2026-12-31 07:08 UTC, Go vulnerability database for stdlib and [Alpine SecDB](https://secdb.alpinelinux.org/v3.25/main.json) for BusyBox. Both reports agree on every blocking package, version and severity. Obtain fresh hosted evidence before any approval.
+- Both gosu binaries are statically linked v1.20.0 with Go 1.24.6, x/sys v0.1.0 and CGO disabled. govulncheck binary mode found zero affected symbols on each, with three package and 61 module notices. Its December 16 snapshot and static analysis cannot exclude missed calls. Only the startup privilege switch was identified. A missed reachable parser or protocol could exhaust resources, bypass validation or compromise privileged startup. In particular the critical TLS issue requires session resumption across configuration changes, absent from the observed startup path.
+- All three BusyBox rows require the FTP resume path described above. No such operation occurs in initialization, health checks or SQL probes. Future scripts or peer-controlled transfers could expose file integrity or availability risks. Reassess before any new use.
+- Tested controls for each record include no published database port, project-specific storage, TCP password authentication and disposable teardown. Peers still have network access. No hostile workloads or production data are in scope. For each Go row require a patched upstream gosu rebuild. For each Alpine row require a fixed official database image. Repeat both scans, symbol analysis, storage and lifecycle checks before changing the digest. The 18-alpine pin still matches upstream. Rechecked 18-alpine3.24, 18-alpine3.25 and 18-trixie AMD64 metadata all declare gosu 1.20. This alone cannot establish binary equivalence or remediation. Retain the existing locale and volume layout.
+
+| A | X | Advisory | Package | Installed | Fixed versions reported | Trivy |
+| --- | --- | --- | --- | --- | --- | --- |
+| A01 | X01 | CVE-2025-61726 | stdlib | v1.24.6 | 1.24.12, 1.25.6 | HIGH |
+| A02 | X02 | CVE-2025-61729 | stdlib | v1.24.6 | 1.24.11, 1.25.5 | HIGH |
+| A03 | X03 | CVE-2025-68121 | stdlib | v1.24.6 | 1.24.13, 1.25.7, 1.26.0-rc.3 | CRITICAL |
+| A04 | X04 | CVE-2026-111943 | stdlib | v1.24.6 | 1.26.10, 1.27.3 | HIGH |
+| A05 | X05 | CVE-2026-124747 | busybox | 1.38.0-r9 | 1.38.0-r12 | HIGH |
+| A06 | X06 | CVE-2026-124747 | busybox-binsh | 1.38.0-r9 | 1.38.0-r12 | HIGH |
+| A07 | X07 | CVE-2026-124747 | ssl_client | 1.38.0-r9 | 1.38.0-r12 | HIGH |
+| A08 | X08 | CVE-2026-25679 | stdlib | v1.24.6 | 1.25.8, 1.26.1 | HIGH |
+| A09 | X09 | CVE-2026-27145 | stdlib | v1.24.6 | 1.25.11, 1.26.4 | HIGH |
+| A10 | X10 | CVE-2026-32280 | stdlib | v1.24.6 | 1.25.9, 1.26.2 | HIGH |
+| A11 | X11 | CVE-2026-32281 | stdlib | v1.24.6 | 1.25.9, 1.26.2 | HIGH |
+| A12 | X12 | CVE-2026-32283 | stdlib | v1.24.6 | 1.25.9, 1.26.2 | HIGH |
+| A13 | X13 | CVE-2026-33811 | stdlib | v1.24.6 | 1.25.10, 1.26.3 | HIGH |
+| A14 | X14 | CVE-2026-33814 | stdlib | v1.24.6 | 1.25.10, 1.26.3 | HIGH |
+| A15 | X15 | CVE-2026-33818 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A16 | X16 | CVE-2026-39820 | stdlib | v1.24.6 | 1.25.10, 1.26.3 | HIGH |
+| A17 | X17 | CVE-2026-39821 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A18 | X18 | CVE-2026-39822 | stdlib | v1.24.6 | 1.25.12, 1.26.5, 1.27.0-rc.2 | HIGH |
+| A19 | X19 | CVE-2026-39836 | stdlib | v1.24.6 | 1.25.10, 1.26.3 | HIGH |
+| A20 | X20 | CVE-2026-42499 | stdlib | v1.24.6 | 1.25.10, 1.26.3 | HIGH |
+| A21 | X21 | CVE-2026-42504 | stdlib | v1.24.6 | 1.25.11, 1.26.4 | HIGH |
+| A22 | X22 | CVE-2026-56853 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A23 | X23 | CVE-2026-56858 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A24 | X24 | CVE-2026-56859 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A25 | X25 | CVE-2026-56860 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A26 | X26 | CVE-2026-56862 | stdlib | v1.24.6 | 1.25.13, 1.26.6, 1.27.0-rc.3 | HIGH |
+| A27 | X27 | CVE-2026-78667 | stdlib | v1.24.6 | 1.26.9, 1.27.2 | HIGH |
+| A28 | X28 | CVE-2026-78669 | stdlib | v1.24.6 | 1.26.9, 1.27.2 | HIGH |
+| A29 | X29 | CVE-2026-97031 | stdlib | v1.24.6 | 1.26.9, 1.27.2 | HIGH |
+| A30 | X30 | CVE-2026-97044 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
+| A31 | X31 | CVE-2026-97048 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
+| A32 | X32 | CVE-2026-97049 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
+| A33 | X33 | CVE-2026-97053 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
