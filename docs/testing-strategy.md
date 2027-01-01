@@ -104,7 +104,7 @@ As each component lands, add GitHub Actions checks for formatting, static analys
 
 During MVP verification, record fixture sizes, runner details, repeated timings, memory and allocations for import and generation. Establish budgets only after reviewing variance. Review all FR and NFR rows against test results or manual evidence, including accessibility and dependency direction.
 
-Later, add bounded fuzzing and property-based checks for parser termination, normalization stability, valid baseline generation, mutation intent and never dialing denied destinations. Keep minimized, sanitized failures as regression fixtures.
+Task 013 adds [bounded parser fuzzing](phase-3-review.md#fuzz-evidence) and normalization checks. Later, add property-based checks for valid baseline generation, mutation intent and never dialing denied destinations. Keep minimized, sanitized failures as regression fixtures.
 
 ## Task 006 verification
 
@@ -216,3 +216,7 @@ Local Go 1.27.5 verification passed backend-check, uncached race tests, 20 speci
 [Eligibility tests](../backend/internal/core/specification/eligibility_test.go) check independent directions, optional omission, required blockers, alternative media and statuses, missing schemas, bodyless declarations and unsupported nested properties against the [operation policy](schema-capabilities.md#operation-eligibility).
 
 Local backend-check, verbose specification tests, uncached race tests, 20 specification runs, module verification, tidy diff and formatting passed. Final review covered mandatory headers, mixed alternatives, absent inputs, status-only responses, mismatched sites, escaped Unicode identifiers, operation diagnostics and display pointer boundaries. Specification package statement coverage reached 88.7% after review, compared with 88.3% initially and 88.1% for Task 011. Hosted CI remains unverified.
+
+## Task 013 specification hardening
+
+See the [acceptance matrix](phase-3-review.md), [reproduction commands](phase-3-review.md#local-verification), [boundary tests](phase-3-review.md#limit-evidence) and [allocation measurements](phase-3-review.md#performance-baseline). Run fuzz campaigns individually with bounded workers. Seed cases run in ordinary Go tests. No timing threshold is enforced.

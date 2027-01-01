@@ -79,6 +79,30 @@ type DiscriminatorMapping struct{ Value, Destination string }
 // Read presence and numbers from the checked source. The typed model
 // collapses some zero values and stores numeric bounds as float64.
 func nodeFields(raw map[string]any, s *openapi3.Schema) (SchemaNode, error) {
+	// Typed decoding can collapse invalid declarations into absent links.
+	// Check presence before the graph loses that distinction.
+	for _, key := range []string{"not", "items", "properties", "additionalProperties", "title", "description"} {
+		if value, present := raw[key]; present && value == nil {
+			return SchemaNode{}, ErrInvalid
+		}
+	}
+	for _, key := range []string{"allOf", "anyOf", "oneOf", "required"} {
+		if value, present := raw[key]; present {
+			group, ok := value.([]any)
+			if !ok || len(group) == 0 {
+				return SchemaNode{}, ErrInvalid
+			}
+		}
+	}
+	if value, present := raw["discriminator"]; present {
+		d, _ := value.(map[string]any)
+		if _, ok := d["propertyName"].(string); !ok {
+			return SchemaNode{}, ErrInvalid
+		}
+		if mapping, exists := d["mapping"]; exists && mapping == nil {
+			return SchemaNode{}, ErrInvalid
+		}
+	}
 	node := SchemaNode{Title: s.Title, Description: s.Description}
 	for key, dst := range map[string]**string{"type": &node.Type, "format": &node.Format, "pattern": &node.Pattern} {
 		if v, exists := raw[key]; exists {
@@ -160,7 +184,13 @@ func (n *normalizer) annotations(ctx context.Context, node *SchemaNode, raw map[
 			node.Enum = append(node.Enum, text)
 		}
 	}
-	for _, name := range s.Required {
+	// Typed []string decoding turns null into a valid empty property name.
+	required, _ := raw["required"].([]any)
+	for _, value := range required {
+		name, ok := value.(string)
+		if !ok {
+			return ErrInvalid
+		}
 		if err := n.charge(ctx, name); err != nil {
 			return err
 		}

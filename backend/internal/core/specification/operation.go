@@ -156,11 +156,11 @@ func (n *normalizer) operation(ctx context.Context, base jsontext.Pointer, path,
 		if err := n.charge(ctx, r.Ref, body.Description); err != nil {
 			return Operation{}, err
 		}
-		bodyPath, _, err := n.source(ctx, location.AppendToken("requestBody"))
+		bodyPath, bodySource, err := n.source(ctx, location.AppendToken("requestBody"))
 		if err != nil {
 			return Operation{}, err
 		}
-		content, err := n.content(ctx, bodyPath, body.Content)
+		content, err := n.content(ctx, bodyPath, bodySource, body.Content)
 		if err != nil {
 			return Operation{}, err
 		}
@@ -229,15 +229,18 @@ func (n *normalizer) parameters(ctx context.Context, base, location jsontext.Poi
 		if err := n.charge(ctx, p.Name, p.In, r.Ref, p.Description, param.Style); err != nil {
 			return nil, err
 		}
-		paramPath, _, err := n.source(ctx, source.path.AppendToken("parameters").AppendToken(strconv.Itoa(source.index)))
+		paramPath, paramSource, err := n.source(ctx, source.path.AppendToken("parameters").AppendToken(strconv.Itoa(source.index)))
 		if err != nil {
 			return nil, err
+		}
+		if nullSchema(paramSource) {
+			return nil, ErrInvalid
 		}
 		param.Schema, err = n.schema(ctx, p.Schema, paramPath.AppendToken("schema"), 1)
 		if err != nil {
 			return nil, err
 		}
-		param.Content, err = n.content(ctx, paramPath, p.Content)
+		param.Content, err = n.content(ctx, paramPath, paramSource, p.Content)
 		if err != nil {
 			return nil, err
 		}
@@ -246,11 +249,22 @@ func (n *normalizer) parameters(ctx context.Context, base, location jsontext.Poi
 	return out, nil
 }
 
-func (n *normalizer) content(ctx context.Context, base jsontext.Pointer, src openapi3.Content) ([]MediaType, error) {
+// The typed model represents both omission and explicit null as a nil link.
+func nullSchema(source map[string]any) bool {
+	value, present := source["schema"]
+	return present && value == nil
+}
+
+func (n *normalizer) content(ctx context.Context, base jsontext.Pointer, source map[string]any, src openapi3.Content) ([]MediaType, error) {
+	content, _ := source["content"].(map[string]any)
 	var out []MediaType
 	for _, name := range slices.Sorted(maps.Keys(src)) {
 		if err := n.charge(ctx, name); err != nil {
 			return nil, err
+		}
+		media, _ := content[name].(map[string]any)
+		if src[name] == nil || nullSchema(media) {
+			return nil, ErrInvalid
 		}
 		schema, err := n.schema(ctx, src[name].Schema, base.AppendToken("content").AppendToken(name).AppendToken("schema"), 1)
 		if err != nil {
@@ -283,11 +297,11 @@ func (n *normalizer) response(ctx context.Context, location jsontext.Pointer, ke
 	if err := n.charge(ctx, key, r.Ref, res.Description); err != nil {
 		return Response{}, err
 	}
-	base, _, err := n.source(ctx, location)
+	base, responseSource, err := n.source(ctx, location)
 	if err != nil {
 		return Response{}, err
 	}
-	res.Content, err = n.content(ctx, base, src.Content)
+	res.Content, err = n.content(ctx, base, responseSource, src.Content)
 	if err != nil {
 		return Response{}, err
 	}
@@ -307,15 +321,18 @@ func (n *normalizer) response(ctx context.Context, location jsontext.Pointer, ke
 			return Response{}, err
 		}
 		header := Header{Name: name, Description: h.Description, Ref: ref.Ref, Required: h.Required, Deprecated: h.Deprecated}
-		headerPath, _, err := n.source(ctx, base.AppendToken("headers").AppendToken(name))
+		headerPath, headerSource, err := n.source(ctx, base.AppendToken("headers").AppendToken(name))
 		if err != nil {
 			return Response{}, err
+		}
+		if nullSchema(headerSource) {
+			return Response{}, ErrInvalid
 		}
 		header.Schema, err = n.schema(ctx, h.Schema, headerPath.AppendToken("schema"), 1)
 		if err != nil {
 			return Response{}, err
 		}
-		header.Content, err = n.content(ctx, headerPath, h.Content)
+		header.Content, err = n.content(ctx, headerPath, headerSource, h.Content)
 		if err != nil {
 			return Response{}, err
 		}
