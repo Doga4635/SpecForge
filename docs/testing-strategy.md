@@ -177,3 +177,12 @@ Downloaded [artifact 18392570591](https://github.com/Doga4635/SpecForge/actions/
 Trivy 0.77.0 downloaded schema 2 at 2027-01-01 08:55:35 UTC. UpdatedAt was 2026-12-31 07:08:14 UTC and NextUpdate was 2027-01-01 07:08:14 UTC. The download was already 1 h 47 min past the advertised refresh time. The script checks version and presence of UpdatedAt, without comparing NextUpdate to scan time. Treat this as dated evidence only. Require a current snapshot and repeat all gates before sign-off. See the [individual comparison](postgres-findings.md#task-007-owner-review).
 
 Task 007 reused the hosted application checks and Task 006 cross-platform builds because no application, build or workflow input changed. Locally, actionlint, Bash syntax, diagnostic filtering, quiet Compose validation, relative Markdown links and proposal coverage checks passed. The [eight PostgreSQL scans and lifecycle tests](postgres-findings.md#official-image-comparison-on-2027-01-01) used disposable projects and the same dated DB for comparison. No new application scan or hosted run was triggered.
+
+## Task 008 parser checks
+
+From backend run `go test -count=5 -cover ./internal/core/specification` and from the root run `make backend-check`. On 2027-01-01 both passed locally with Go 1.27.5 including race detection. The targeted run reported 88.0% statement coverage. See [dependency scan limitations](adr/0005-openapi-parser.md#trade-offs). No Task 008 hosted result is claimed.
+
+- [Synthetic fixtures](../backend/internal/core/specification/testdata) compare JSON and YAML against the same expected metadata, including an empty path and multiple operations. Tests cover patch versions, escaped internal pointers, recursion, composition, nullability and exclusive bounds.
+- Negative cases include invalid syntax, duplicate keys, missing fields, unsupported versions, invalid operations, unresolved references, YAML tags, merges, aliases and multiple documents. Check sentinel errors, zero results and absence of synthetic secret markers.
+- Check byte, nesting, value and reference caps and pre-cancelled contexts. Loopback HTTP and TLS listeners count connections and requests while processing references and server metadata. Exercise the loader's deny-all reader directly with network and file targets including a readable temporary file. This tests the policy boundary without tracing OS-level file access.
+- Before public import, add adversarial memory and time measurements, process-level isolation tests, broader reference graph fixtures and diagnostic location snapshots.

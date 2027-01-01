@@ -63,3 +63,13 @@ Require finite trusted ceilings for upload bytes, decoded request and response b
 An approved service may itself proxy requests or mutate state on GET. Authorization cannot guarantee safe behavior. Use disposable data, restricted egress and least privilege. Parser dependencies and incomplete redaction remain risks. A shared process magnifies resource exhaustion.
 
 Before enabling execution, exercise the [security test suite](testing-strategy.md) with controlled resolvers, fake dialers and disposable services. Record rejected connections, budget cutoffs and sanitized outputs. Repeat after policy, parser or HTTP client changes. Require a separate deployment review for multi-user or production use.
+
+## Offline specification parser
+
+[Task 008](adr/0005-openapi-parser.md) accepts uncompressed UTF-8 bytes. Proposed development ceilings are 1 MiB before decoding (Parser.MaxBytes may lower it), depth 64 counting the root as one, 20,000 values including containers and 256 literal $ref fields. These are conservative initial caps for small fixtures, without a measured capacity claim. Future upload handlers must also limit bytes before buffering.
+
+- A leading object or array delimiter selects strict JSON. Use block-style YAML at the root or a YAML document marker for flow syntax. Reject duplicate names, extra documents, YAML anchors, aliases, merges, complex keys and explicit tags. Integer YAML keys become strings for response codes. Quote numeric metadata.
+- Check every literal $ref including inside extensions and example data. This deliberately rejects some literal data. Require a fragment beginning with `#/`. The library resolves recognized references. It does not validate arbitrary strings as references. A second deny-all URI reader blocks both files and networks. Server URLs are inert.
+- Input bytes are checked before decoding. YAML depth is checked during loading. JSON trees and YAML nodes may allocate before traversal limits apply. Counts limit source values and references, without bounding expanded graph cost, validation time or peak memory. Recursive schema properties can be valid. Do not expand them during metadata extraction.
+- Check context before work, during traversal and between stages. Synchronous library calls can outlast deadlines. No worker goroutine is left behind. Recoverable panics become generic invalid-document errors. Fatal runtime failures and memory exhaustion require stronger isolation before hostile multi-user workloads.
+- Return fixed errors and library rule codes only. Extracted metadata can still contain secrets. Keep it out of logs, telemetry and external processing.

@@ -1,6 +1,12 @@
 # Architecture
 
-The current backend consists of the API entry point, environment configuration and HTTP liveness handler. The diagrams and remaining packages describe planned architecture.
+The running API still consists of the entry point, environment configuration and HTTP liveness handler. The [specification package](../backend/internal/core/specification) is independently testable. The remaining engine and application flow are planned.
+
+## Current specification boundary
+
+Call `(specification.Parser{}).Parse(ctx, data)` with bytes. A successful Document contains OpenAPI version, title, API version, optional description, paths and operations sorted by path then uppercase method in byte order. Each operation includes its path, method, optional ID and summary. Paths without operations remain visible. The library model stays private. See [ADR 0005](adr/0005-openapi-parser.md).
+
+Use errors.Is with ErrEmpty, ErrLimit, ErrSyntax, ErrVersion, ErrInvalid, ErrExternal, ErrReference or the standard context cancellation and deadline errors. Failures return a zero Document. Rule codes can help diagnose structure errors. Located diagnostics and schema normalization remain planned.
 
 ## Foundation CI
 
@@ -95,8 +101,8 @@ Future paths below describe intent. Create them only when they contain useful fi
 backend/
   cmd/api/                 API composition root
   cmd/cli/                 post-MVP entry point
-  core/
-    spec/                  normalized contract and diagnostics
+  internal/core/
+    specification/         offline parser and metadata, normalization planned
     generate/              cases and provenance
     execute/               bounded HTTP client and target policy
     validate/              response assertions
@@ -116,7 +122,7 @@ docs/                      requirements, design, strategy and ADRs
 .github/workflows/         repository verification
 ```
 
-Place Go tests beside packages and private fixtures in package testdata directories. Keeping core outside internal allows future reuse. Public API stability and module publication remain open.
+Place Go tests beside packages and private fixtures in package testdata directories. The internal boundary permits reuse by the API and future CLI within backend. Public API stability and module publication remain open.
 
 ## Processing and domain model
 

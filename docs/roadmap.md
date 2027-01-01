@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 is complete. Phase 2 is in progress. Phases 3–13 are planned. Each phase is a sequence of small tasks. Review the listed evidence before advancing. The [requirements](requirements.md) define MVP acceptance and the [test strategy](testing-strategy.md) defines verification.
+Phase 1 is complete. Phase 2 remains blocked. Phase 3 is in progress independently on `feat/openapi-specification-engine`. Phases 4–13 are planned. Each phase is a sequence of small tasks. Review the listed evidence before advancing. The [requirements](requirements.md) define MVP acceptance and the [test strategy](testing-strategy.md) defines verification.
 
 ## 1. Planning and Architecture
 
@@ -27,7 +27,8 @@ The [backend foundation](../README.md) now includes a standard-library Go server
 ## 3. OpenAPI Specification Engine
 
 - **Objective** — Turn untrusted documents into inspectable contracts.
-- **Dependencies** — Phase 2 and parser evaluation against import limits.
+- **Dependencies** — The owner authorized independent core work while Phase 2 remains blocked. Foundation approval is still required separately.
+- **Progress** — [Task 008](adr/0005-openapi-parser.md) implements in-memory parsing, structural validation, internal reference handling and ordered metadata. Next address located diagnostics, reference and resource limits, then normalized operation and schema inspection.
 - **Scope** — FR-01–03, version detection, validation, internal pointers and normalized schemas.
 - **Deliverables** — Specification package, fixture corpus and located diagnostics.
 - **Acceptance** — Equivalent JSON and YAML yield matching inventories. Invalid versions and external references fail offline.

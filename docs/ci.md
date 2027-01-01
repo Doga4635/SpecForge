@@ -10,7 +10,7 @@ The [workflow](../.github/workflows/ci.yml) runs on pushes to main, pull request
 
 All jobs must pass. The [gate policy](security-exceptions.md) distinguishes blocking and advisory evidence. The workflow has read-only contents permission. Checkout does not persist Git credentials. There are no repository secrets, publication steps, deployment credentials or privileged PR triggers. Review workflow and script changes as executable code before approving a fork run.
 
-The module, CI and builder now require Go 1.27.5 or newer in the approved line. CI and Docker select exactly 1.27.5. No Go dependency cache is needed for the standard-library-only module with no go.sum. Revisit caching when third-party dependencies appear. Node 26 is an [LTS line](https://nodejs.org/en/about/previous-releases) compatible with the declared engine. setup-node caches npm download data keyed to frontend/package-lock.json. Each job has a fresh installation. No service is required by native checks.
+The module, CI and builder now require Go 1.27.5 or newer in the approved line. CI and Docker select exactly 1.27.5. Task 008 adds parser dependencies and go.sum. Go setup caching remains disabled. Review caching separately. Node 26 is an [LTS line](https://nodejs.org/en/about/previous-releases) compatible with the declared engine. setup-node caches npm download data keyed to frontend/package-lock.json. Each job has a fresh installation. No service is required by native checks.
 
 ## Local reproduction
 

@@ -4,7 +4,11 @@
 
 SpecForge is a planned developer tool for turning OpenAPI descriptions into repeatable tests and explaining where actual API responses diverge from the contract.
 
-**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. [Hosted Linux AMD64 checks](docs/testing-strategy.md#task-007-hosted-verification) passed functionally. PostgreSQL image findings still block approval. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
+**Status — Phase 2 blocked. Phase 3 in independent development.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. [Hosted Linux AMD64 checks](docs/testing-strategy.md#task-007-hosted-verification) passed functionally. PostgreSQL image findings still block approval. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
+
+## Inspect the OpenAPI parser
+
+The [specification package](backend/internal/core/specification) accepts OpenAPI 3.0.x JSON and YAML bytes, validates document structure and internal references, and returns API metadata, sorted paths and operations. It is independent of the running API. Run `cd backend && go test ./internal/core/specification` to exercise the synthetic fixtures. See [ADR 0005](docs/adr/0005-openapi-parser.md) and the [input limits](docs/security.md#offline-specification-parser).
 
 ## Verify the foundation
 
@@ -51,7 +55,7 @@ Inside `frontend/`, use `npm run format` to apply Prettier, `npm audit` to inspe
 
 ## Run the local backend
 
-Use a stable Go 1.27 installation (1.27.5 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and uses only the standard library. Run these commands from the repository root.
+Use a stable Go 1.27 installation (1.27.5 or a later patch in that line) and Make. The single module lives in [backend/go.mod](backend/go.mod) and pins the [parser dependencies](docs/adr/0005-openapi-parser.md). Run these commands from the repository root.
 
 | Command | Effect |
 | --- | --- |
