@@ -8,7 +8,7 @@ SpecForge is a planned developer tool for turning OpenAPI descriptions into repe
 
 ## Inspect the OpenAPI parser
 
-The [specification package](backend/internal/core/specification) accepts OpenAPI 3.0.x JSON and YAML bytes, validates document structure and internal references, and returns API metadata, sorted paths and operations. It is independent of the running API. Run `cd backend && go test ./internal/core/specification` to exercise the synthetic fixtures. See [ADR 0005](docs/adr/0005-openapi-parser.md) and the [input limits](docs/security.md#offline-specification-parser).
+The [specification package](backend/internal/core/specification) accepts OpenAPI 3.0.x JSON and YAML bytes, validates document structure and internal references, and returns API metadata, sorted paths and [normalized operations](docs/architecture.md#operation-inventory). Inspect effective parameters, request bodies, responses, headers, media types and schema references without executing requests. It is independent of the running API. Run `cd backend && go test ./internal/core/specification` to exercise the synthetic fixtures. See [ADR 0005](docs/adr/0005-openapi-parser.md) and the [input limits](docs/security.md#offline-specification-parser).
 
 ## Verify the foundation
 

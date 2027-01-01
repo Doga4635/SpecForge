@@ -1,0 +1,59 @@
+openapi: 3.0.4
+info: {title: Inventory, version: "1"}
+paths:
+  /items/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: id, in: query, description: inherited, required: true, schema: {type: integer}}
+      - {$ref: '#/components/parameters/Token'}
+    put:
+      description: Replace item
+      tags: [stock, admin]
+      deprecated: true
+      parameters:
+        - {name: id, in: query, deprecated: true, explode: false, allowReserved: true, schema: {type: string}}
+        - {name: session, in: cookie, schema: {type: string}}
+        - name: filter
+          in: query
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Node'}
+      requestBody: {$ref: '#/components/requestBodies/Input'}
+      responses:
+        default: {description: Error}
+        2XX: {description: Success}
+        '204': {description: Empty}
+        '200': {$ref: '#/components/responses/Result'}
+    get:
+      responses:
+        '200': {$ref: '#/components/responses/Result'}
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        child: {$ref: '#/components/schemas/Node'}
+  parameters:
+    Token: {$ref: '#/components/parameters/Header'}
+    Header: {name: X-Token, in: header, description: Token, schema: {type: string}}
+  requestBodies:
+    Input:
+      required: true
+      description: Payload
+      content:
+        text/plain: {}
+        application/json:
+          schema: {$ref: '#/components/schemas/Node'}
+  responses:
+    Result: {$ref: '#/components/responses/Details'}
+    Details:
+      description: OK
+      headers:
+        X-Trace: {$ref: '#/components/headers/Trace'}
+        ETag: {schema: {type: string}}
+      content:
+        text/plain: {schema: {type: string}}
+        application/json:
+          schema: {$ref: '#/components/schemas/Node'}
+  headers:
+    Trace: {description: Trace, schema: {type: string}}

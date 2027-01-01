@@ -25,9 +25,12 @@ func TestCatalog(t *testing.T) {
 		OpenAPI: "3.0.3", Title: "Catalog", Description: "Sample catalog", Version: "1.2",
 		Paths: []string{"/about", "/empty", "/items"},
 		Operations: []Operation{
-			{Path: "/about", Method: "HEAD"},
-			{Path: "/items", Method: "GET", ID: "listItems", Summary: "List items"},
-			{Path: "/items", Method: "POST"},
+			{Path: "/about", Method: "HEAD", Responses: []Response{{Key: "default", Description: "Available"}}},
+			{Path: "/items", Method: "GET", ID: "listItems", Summary: "List items",
+				Responses: []Response{{Key: "200", Description: "OK", Content: []MediaType{
+					{Name: "application/json", Schema: &Schema{Ref: "#/components/schemas/Item"}},
+				}}}},
+			{Path: "/items", Method: "POST", Responses: []Response{{Key: "201", Description: "Created"}}},
 		},
 	}
 	for _, format := range []string{"yaml", "json"} {

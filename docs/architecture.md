@@ -8,6 +8,16 @@ Call `(specification.Parser{}).Parse(ctx, data)` with bytes. A successful Docume
 
 Use errors.Is with ErrEmpty, ErrLimit, ErrSyntax, ErrVersion, ErrInvalid, ErrExternal, ErrReference or the standard context cancellation and deadline errors. Failures return a zero Document. Rule codes can help diagnose structure errors. Located diagnostics and schema normalization remain planned.
 
+### Operation inventory
+
+[Operation](../backend/internal/core/specification/operation.go) uses the path and uppercase method as identity. Preserve the declared ID, summary, description, deprecated flag and tags. Missing IDs stay empty. Tags retain source order. Paths, methods within each path, content media types, response keys and response header names use ascending byte order. Parameters sort by location then name. Response keys retain the exact status (100–599), uppercase range (1XX–5XX) or `default`. Sorting conveys no response precedence.
+
+- Merge validated Path Item and operation parameters by exact (location, name). A local match replaces the entire inherited definition. Other parameters remain. Reject duplicates within either list. Require path parameters and compare their names literally to template expressions.
+- Parameter names are case-sensitive under the [OpenAPI 3.0 Parameter Object](https://spec.openapis.org/oas/v3.0.4.html#parameter-object). Preserve differently cased header parameters separately for inspection. HTTP header names are case-insensitive on the wire. Future serialization must diagnose collisions before sending anything. Reject response header map keys differing only in case.
+- Schema parameters default to `form` for query and cookie and `simple` for path and header. Explode defaults to true only for the effective form style. Explicit booleans win. AllowReserved applies to query. Content parameters keep their single media type separately and have no computed style. These fields describe declarations and defaults only. Serialization support, including deepObject behavior, remains undecided.
+- A nil RequestBody means absent. Preserve required status, description and all declared media types. Responses include descriptions, headers and content even when no body schema is declared. A nil Schema means absent, an empty Ref means inline and a nonempty Ref identifies the declared internal pointer. No media type is preferred. No schema graph is copied, matched or evaluated.
+- Ref fields preserve the immediate use-site pointer on parameters, bodies, responses, headers and schemas. PathItemRef records the initial pointer on each discovered operation. No origin chain or provenance for paths without operations is returned. [Path Item preparation](../backend/internal/core/specification/path.go) uses the existing jsonpointer module directly on the checked tree to follow local aliases before kin-openapi's single-hop Path Item copy. Reject cycles and all Path Item reference siblings on discovered paths to avoid ambiguous merges. The existing offline loader still resolves typed targets. No dependency version changed.
+
 ## Foundation CI
 
 The [workflow](../.github/workflows/ci.yml) runs three independent Ubuntu jobs. The backend and frontend checks are native. The container job uses the same Compose service graph and pinned build contexts in an isolated project. HTTP and database probes live in [verification scripts](../scripts/ci), outside the applications. Only CI introduces a dependency on all three services being healthy. CI does not deploy, publish images or change application access boundaries. See the [CI guide](ci.md) for lifecycle and artifact handling.
@@ -102,7 +112,7 @@ backend/
   cmd/api/                 API composition root
   cmd/cli/                 post-MVP entry point
   internal/core/
-    specification/         offline parser and metadata, normalization planned
+    specification/         offline parser and operation inventory
     generate/              cases and provenance
     execute/               bounded HTTP client and target policy
     validate/              response assertions

@@ -25,10 +25,6 @@ type Document struct {
 	Operations                           []Operation
 }
 
-type Operation struct {
-	Path, Method, ID, Summary string
-}
-
 var (
 	ErrEmpty     = errors.New("provide a non-empty OpenAPI document")
 	ErrLimit     = errors.New("reduce document size, nesting, node count or references")
@@ -93,6 +89,10 @@ func parse(ctx context.Context, data []byte) (result Document, err error) {
 	if err := ctx.Err(); err != nil {
 		return Document{}, err
 	}
+	pathRefs, err := preparePathRefs(ctx, root, spec.Paths)
+	if err != nil {
+		return Document{}, err
+	}
 	loader := offlineLoader(ctx)
 	if err := loader.ResolveRefsIn(&spec, nil); err != nil {
 		if errors.Is(err, ErrExternal) {
@@ -118,7 +118,7 @@ func parse(ctx context.Context, data []byte) (result Document, err error) {
 		}
 		return Document{}, fmt.Errorf("%w: check info, paths, operations and components", ErrInvalid)
 	}
-	return metadata(&spec), nil
+	return normalize(ctx, &spec, pathRefs)
 }
 
 func offlineLoader(ctx context.Context) *openapi3.Loader {
@@ -143,35 +143,23 @@ func checkPaths(raw any) error {
 		if !ok {
 			return fmt.Errorf("%w: expected a path item object", ErrInvalid)
 		}
-		for _, method := range slices.Sorted(maps.Keys(item)) {
-			switch method {
-			case "connect":
-				return fmt.Errorf("%w: CONNECT is unavailable in OpenAPI 3.0", ErrInvalid)
-			case "get", "put", "post", "delete", "options", "head", "patch", "trace":
-				if item[method] == nil {
-					return fmt.Errorf("%w: expected an operation object", ErrInvalid)
-				}
-			}
+		if err := checkPathItem(item); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-func metadata(spec *openapi3.T) Document {
-	paths := spec.Paths.Map()
-	d := Document{
-		OpenAPI:     spec.OpenAPI,
-		Title:       spec.Info.Title,
-		Version:     spec.Info.Version,
-		Description: spec.Info.Description,
-		Paths:       slices.Sorted(maps.Keys(paths)),
-	}
-	for _, path := range d.Paths {
-		ops := paths[path].Operations()
-		for _, method := range slices.Sorted(maps.Keys(ops)) {
-			op := ops[method]
-			d.Operations = append(d.Operations, Operation{Path: path, Method: method, ID: op.OperationID, Summary: op.Summary})
+func checkPathItem(item map[string]any) error {
+	for _, method := range slices.Sorted(maps.Keys(item)) {
+		switch method {
+		case "connect":
+			return fmt.Errorf("%w: CONNECT is unavailable in OpenAPI 3.0", ErrInvalid)
+		case "get", "put", "post", "delete", "options", "head", "patch", "trace":
+			if item[method] == nil {
+				return fmt.Errorf("%w: expected an operation object", ErrInvalid)
+			}
 		}
 	}
-	return d
+	return nil
 }

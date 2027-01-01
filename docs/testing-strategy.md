@@ -186,3 +186,11 @@ From backend run `go test -count=5 -cover ./internal/core/specification` and fro
 - Negative cases include invalid syntax, duplicate keys, missing fields, unsupported versions, invalid operations, unresolved references, YAML tags, merges, aliases and multiple documents. Check sentinel errors, zero results and absence of synthetic secret markers.
 - Check byte, nesting, value and reference caps and pre-cancelled contexts. Loopback HTTP and TLS listeners count connections and requests while processing references and server metadata. Exercise the loader's deny-all reader directly with network and file targets including a readable temporary file. This tests the policy boundary without tracing OS-level file access.
 - Before public import, add adversarial memory and time measurements, process-level isolation tests, broader reference graph fixtures and diagnostic location snapshots.
+
+## Task 009 operation checks
+
+The [operation tests](../backend/internal/core/specification/operation_test.go) compare differently ordered [JSON](../backend/internal/core/specification/testdata/operations.json) and [YAML](../backend/internal/core/specification/testdata/operations.yaml) against the same complete inventory. Parallel parses check stable ordering and independent metadata for shared responses. Cases cover all parameter locations, inheritance, replacement, serialization defaults and overrides, content parameters, optional bodies, status ranges, headers, recursive schema markers, alias chains and escaped pointers.
+
+Negative cases cover malformed templates, duplicate parameters, invalid responses, reference type mismatches, ambiguous Path Items, cycles, prohibited external references and sensitive error markers. Reused responses separately exercise record and string limits. The Task 008 pre-cancellation, loopback and file policy tests remain in the suite. Mid-call interruption of third-party code is unverified.
+
+On Go 1.27.5 darwin/arm64, `go test -count=20 ./internal/core/specification` passed and `go test -cover ./internal/core/specification` reported 87.0% statement coverage. Full backend tests, race, vet, build, formatting, module verification, tidy diff and `make backend-check` passed locally. govulncheck 1.11.0 reported no findings using a database dated 2026-12-16 21:59:06 UTC. Coverage of newer advisories remains unverified.

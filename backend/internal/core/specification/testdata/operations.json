@@ -1,0 +1,172 @@
+{
+  "components": {
+    "headers": {
+      "Trace": {
+        "description": "Trace",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "parameters": {
+      "Header": {
+        "description": "Token",
+        "in": "header",
+        "name": "X-Token",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Token": {
+        "$ref": "#/components/parameters/Header"
+      }
+    },
+    "requestBodies": {
+      "Input": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Node"
+            }
+          },
+          "text/plain": {}
+        },
+        "description": "Payload",
+        "required": true
+      }
+    },
+    "responses": {
+      "Details": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Node"
+            }
+          },
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "OK",
+        "headers": {
+          "ETag": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "X-Trace": {
+            "$ref": "#/components/headers/Trace"
+          }
+        }
+      },
+      "Result": {
+        "$ref": "#/components/responses/Details"
+      }
+    },
+    "schemas": {
+      "Node": {
+        "properties": {
+          "child": {
+            "$ref": "#/components/schemas/Node"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Inventory",
+    "version": "1"
+  },
+  "openapi": "3.0.4",
+  "paths": {
+    "/items/{id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Result"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Token"
+        },
+        {
+          "description": "inherited",
+          "in": "query",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "deprecated": true,
+        "description": "Replace item",
+        "parameters": [
+          {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Node"
+                }
+              }
+            },
+            "in": "query",
+            "name": "filter"
+          },
+          {
+            "in": "cookie",
+            "name": "session",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowReserved": true,
+            "deprecated": true,
+            "explode": false,
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/Input"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Result"
+          },
+          "204": {
+            "description": "Empty"
+          },
+          "2XX": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Error"
+          }
+        },
+        "tags": [
+          "stock",
+          "admin"
+        ]
+      }
+    }
+  }
+}
