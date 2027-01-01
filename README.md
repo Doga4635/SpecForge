@@ -4,7 +4,7 @@
 
 SpecForge is a planned developer tool for turning OpenAPI descriptions into repeatable tests and explaining where actual API responses diverge from the contract.
 
-**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. Owner review and hosted Linux AMD64 verification are pending. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
+**Status — Phase 2 in progress.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. [Hosted Linux AMD64 checks](docs/testing-strategy.md#task-007-hosted-verification) passed functionally. PostgreSQL image findings still block approval. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
 
 ## Verify the foundation
 

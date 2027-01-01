@@ -159,3 +159,21 @@ Run the native checks in the CI guide. Then use Bash from the repository root wi
   bash scripts/ci/scan-images.sh "$reports"
 )
 ```
+
+## Task 007 hosted verification
+
+On 2027-01-01 [PR #1 run 53115846068](https://github.com/Doga4635/SpecForge/actions/runs/53115846068) tested head `cfc5098130392d6cfd1867481213a04bf744deb8` on Ubuntu 24.04 Linux AMD64. Checkout logged synthetic merge `ade143f` into `d9f064f`. Backend and frontend jobs passed, including Go formatting, vet, tests, race, module checks, build and govulncheck, npm ci, lint, type checking, formatting, build, lockfile and audits.
+
+The [container job](https://github.com/Doga4635/SpecForge/actions/runs/53115846068/job/164479805299) passed architecture, diagnostics, configuration, pinned builds, Node preflight, service health, HTTP, runtime controls, authenticated SQL, shutdown and restart checks. The AMD64 startup regression is resolved for these builds. The image gate exited 2. Artifact upload and disposable cleanup passed.
+
+Downloaded [artifact 18392570591](https://github.com/Doga4635/SpecForge/actions/runs/53115846068/artifacts/18392570591) (ZIP SHA-256 `b2be36ce8c8d7eaa17bef734241f1d8c1ad6399cd884bac702f065d9cac81b10`, seven-day retention). Each report had architecture amd64 and matching image and scanned IDs. Application repository digests were null. The PostgreSQL index matched Compose and the AMD64 manifest referenced the reported config.
+
+| Service | Hosted config SHA-256 | Findings |
+| --- | --- | --- |
+| Backend | `c7a1eaf64f89045eba5e2381ceb69cfd46650238b8e4031e9a27f3e608f8a79b` | 0 |
+| Frontend | `b2945bb667340df7289f0b836c3ef0fa5e1806d2a40a0eec483aeeafa8dcb777` | 0 |
+| PostgreSQL | `3489980cd9c3fb65e251bedfaf4d04da2c088b63580c2c161c03bca50c589938` | 79 including 33 blockers |
+
+Trivy 0.77.0 downloaded schema 2 at 2027-01-01 08:55:35 UTC. UpdatedAt was 2026-12-31 07:08:14 UTC and NextUpdate was 2027-01-01 07:08:14 UTC. The download was already 1 h 47 min past the advertised refresh time. The script checks version and presence of UpdatedAt, without comparing NextUpdate to scan time. Treat this as dated evidence only. Require a current snapshot and repeat all gates before sign-off. See the [individual comparison](postgres-findings.md#task-007-owner-review).
+
+Task 007 reused the hosted application checks and Task 006 cross-platform builds because no application, build or workflow input changed. Locally, actionlint, Bash syntax, diagnostic filtering, quiet Compose validation, relative Markdown links and proposal coverage checks passed. The [eight PostgreSQL scans and lifecycle tests](postgres-findings.md#official-image-comparison-on-2027-01-01) used disposable projects and the same dated DB for comparison. No new application scan or hosted run was triggered.

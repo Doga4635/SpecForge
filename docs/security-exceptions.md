@@ -1,6 +1,6 @@
 # Security gates and exceptions
 
-**Approved exceptions: none.** [Task 006 proposals](postgres-findings.md#task-006-proposed-exceptions) await individual review and have no effect on CI. The [PostgreSQL review](postgres-findings.md) records open findings. It grants no waiver.
+**Approved exceptions: none.** [Proposals reviewed in Task 007](postgres-findings.md#decision-table) await individual owner decisions and have no effect on CI. The [PostgreSQL review](postgres-findings.md) records open findings. It grants no waiver.
 
 ## Decision rules
 
@@ -30,3 +30,5 @@ Submit one record per finding and affected identity in a reviewed change. Includ
 Until the owner approves, the finding blocks under the rules above. Reassess on every changed digest, dependency version, advisory, exposure or available fix. Revoke outdated records immediately. Expiration restores blocking automatically in any future implementation. Renewal requires new evidence and explicit approval.
 
 There is no bypass mechanism today. Before applying a first approval, add a reviewed machine-readable record and tests for exact matching, wrong versions, changed digests, missing approvals and expiration. Keep raw findings in the report and show the specific approval in the decision. Never create package-wide, image-wide or indefinite exclusions. Protect workflow and policy edits through owner review.
+
+For future owner review only, evaluate a separate approval record after scan identity and freshness checks. Require a unique ID, verifiable owner decision and tracking link, valid UTC dates within policy and an exact match on service, index, manifest, platform, target, package, installed and fixed versions, advisory and severity. Reject missing, duplicate, changed, revoked, overdue or expired records. Keep every raw finding visible and fail for every unmatched blocker. This mechanism is unimplemented.

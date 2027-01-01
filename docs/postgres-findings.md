@@ -1,4 +1,8 @@
-# PostgreSQL image review · Task 005
+# PostgreSQL image review
+
+See the [Task 007 decision table](#decision-table) for the current recommendations.
+
+## Task 005 baseline
 
 **Open gate. No exceptions approved.** This is the Linux ARM64 inventory from 2026-12-31 for `postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5` (PostgreSQL 18.7). Recheck the hosted AMD64 reports before making decisions. A different architecture, advisory snapshot or severity source can change the result.
 
@@ -113,3 +117,57 @@ No verified drop-in replacement resolved the blocking set. Keep the approved sto
 | A31 | X31 | CVE-2026-97048 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
 | A32 | X32 | CVE-2026-97049 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
 | A33 | X33 | CVE-2026-97053 | stdlib | v1.24.6 | 1.26.12, 1.27.5 | HIGH |
+
+## Task 007 owner review
+
+**2027-01-01 · Keep the pin and block Phase 2. No approvals.** The [hosted report](testing-strategy.md#task-007-hosted-verification) contains 66 Go findings in gosu and 13 Alpine package findings. None was attributed to the PostgreSQL server. This package scan cannot establish server safety. Of the 46 nonblocking rows, 36 concern gosu, nine concern BusyBox and one is unknown severity for krb5-libs 1.22.4-r0 (CVE-2026-155441, fix 1.22.5-r0). Recheck all three groups at the next image refresh, including Kerberos usage before enabling it.
+
+Matched the hosted Critical and High rows one-to-one against X01–X33 by CVE, package, installed version, full fixed-version string and severity. No missing, duplicate or extra blockers. Verified the targets and advisory feeds. All 30 stdlib rows match the linked Go advisory aliases and fixed versions, and [Alpine SecDB](https://secdb.alpinelinux.org/v3.25/main.json) confirms the r12 fix for the three BusyBox source-package matches. Hosted SeveritySource is NVD for X03, X11–X14, X16 and X19 and null for the other blockers. Preserve Trivy's ratings even when the severity provider is unspecified.
+
+Both pinned Linux manifests were checked against the registry and their config hashes. The ARM64 config is `sha256:cb8dc84633e5a0f034bb1343c88abd04152b082cbd96c654ff155fdf94db0af6`. On both platforms `go version -m` confirmed gosu 1.20.0, Go 1.24.6 and CGO disabled. Repeating govulncheck 1.11.0 binary analysis returned zero symbol matches, three package and 61 module notices each. Its DB still reports 2026-12-16 21:59 UTC. It may miss newer advisories or code paths.
+
+### Critical TLS finding
+
+**A03 and X03 · CVE-2025-68121 · Do not accept.** [GO-2026-4337](https://pkg.go.dev/vuln/GO-2026-4337) describes resuming a prior TLS session after RootCAs or ClientCAs changed, for example through cloned or dynamically selected configurations. A peer that should now fail authentication could be accepted. Both binaries embed the affected version. Fixed releases include 1.24.13 and 1.25.7. Require an upstream rebuild on a supported line covering all advisories.
+
+The extracted entrypoints run `exec gosu postgres "$BASH_SOURCE" "$@"` during root startup. [gosu 1.20](https://github.com/tianon/gosu/blob/1.20/main.go) switches user, resolves the command and replaces itself with that process. No session cache, trust change or TLS exchange was identified in that path. Subsequent database connections go to PostgreSQL. The application Go patch cannot repair this binary. Exposure looks limited, but the authentication impact, privileged invocation and incomplete binary coverage warrant a patched helper and fresh scans before clearance.
+
+### Decision table
+
+Each row below supplements the [exact records](#task-006-proposed-exceptions) and [per-CVE prerequisites](#high-and-critical-findings). A and X remain independent decisions limited to their respective manifests, installed versions and disposable foundation checks. All 66 remain proposed and blocking. Keep review by **2027-01-07** to check the next weekly run and upstream releases. Keep **2027-01-21 UTC** as the outer cutoff for every row, with no extension. Discard earlier on any scope or evidence change. Neither date grants permission.
+
+| ARM64 / AMD64 IDs | Finding and remaining risk | Owner recommendation |
+| --- | --- | --- |
+| A03 / X03 | TLS authentication failure described above | Not recommended for acceptance |
+| A13 / X13 | CVE-2026-33811 needs the cgo CNAME resolver. Both builds disable cgo. A different build could crash on a long DNS response. | Reasonable candidate for temporary acceptance |
+| A19 / X19 | CVE-2026-39836 needs Windows network lookup. Both binaries target Linux. A platform change would invalidate the assessment. | Reasonable candidate for temporary acceptance |
+| A05, A06, A07 / X05, X06, X07 | CVE-2026-124747 affects busybox, busybox-binsh and ssl_client respectively. No startup FTP resume, but a future script could corrupt files. | Requires additional evidence. Check all permitted scripts and applet use before reconsidering. |
+| A18 / X18 | CVE-2026-39822 involves Unix os.Root and a trailing slash on a symlink. The os package and filesystem access are present. A missed path could escape directory confinement. | Requires additional evidence. Trace privilege setup and file operations against the affected API. |
+| A02, A04, A09–A12, A17, A26, A29 / X02, X04, X09–X12, X17, X26, X29 | No certificate, IDNA or TLS peer processing identified. A missed path could bypass validation or exhaust resources. | Requires additional evidence. Check the linked verification and handshake APIs against current binary data. |
+| A14, A22, A27, A28, A30–A33 / X14, X22, X27, X28, X30–X33 | No HTTP server, client or proxy pool identified. Residual risks include stalls, memory pressure and disclosure to an HTTPS proxy after connection reuse. | Requires additional evidence. Confirm absence of HTTP transports, listeners and multipart processing across startup dependencies. |
+| A01, A08, A15, A16, A20, A21, A23–A25 / X01, X08, X15, X16, X20, X21, X23–X25 | No URL, ASN.1, mail, MIME, HTML template or XML input identified. Missed parsers could misinterpret authorities, escape output incorrectly or exhaust resources. | Requires additional evidence. Map startup arguments, environment and file inputs to the listed parsers. |
+
+Prefer waiting for fixes even for the four candidates. Accepting those alone would still leave 31 blockers per platform. No blanket decision, ignore file or enforcement change is proposed.
+
+### Alpine warning
+
+All three hosted scans warned that 3.25 was missing from the EOL list. [Trivy 0.77.0's Alpine detector](https://github.com/aquasecurity/trivy/blob/v0.77.0/pkg/detector/ospkg/alpine/alpine.go) ends its lifecycle table at 3.24. [Alpine's release schedule](https://alpinelinux.org/releases/) lists 3.25 from 2026-12-03 with support ending 2028-11-01. Lifecycle detection and package advisory matching are separate. The report includes 3.25 SecDB findings, but coverage and feed lag remain limitations. Keep the warning visible, check upstream support independently and recheck the table at the next reviewed scanner update.
+
+### Official image comparison on 2027-01-01
+
+After five-minute mirror and GHCR timeouts, checksum-verified Trivy 0.77.0 downloaded the DB into an empty cache at 09:30:09 UTC with a longer timeout. Both registries advertised layer `sha256:cf89a3843adb983f92d435798c4998c239504b2820ec508eadae132d4854d395`. UpdatedAt and NextUpdate matched the overdue [hosted snapshot](testing-strategy.md#task-007-hosted-verification). Use these results for comparison only. A newer snapshot remains outstanding.
+
+All variants are official PostgreSQL 18.7. Each row gives findings **per architecture**, identical counts on native ARM64 and emulated AMD64. The 18.7-alpine and 18-alpine3.25 aliases resolved to the current index.
+
+| Tag | Index SHA-256 | Critical | High | Medium | Low | Unknown |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 18-alpine | `8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5` | 1 | 32 | 38 | 7 | 1 |
+| 18-alpine3.24 | `35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df` | 1 | 38 | 38 | 7 | 1 |
+| 18-trixie | `6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc` | 2 | 115 | 228 | 158 | 34 |
+| 18-bookworm | `d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0` | 4 | 132 | 335 | 208 | 34 |
+
+Verified each registry manifest hash, exported config and scan architecture and ID. Both pinned reports matched all 79 hosted finding tuples including multiplicity, using the five comparison fields above. The same 33 blockers therefore map to A01–A33 and X01–X33. Across all four indexes, the entrypoint was byte-identical and gosu was byte-identical within each platform. Every variant retained 1 critical and 29 high Go findings. Alpine 3.24 added two further high BusyBox advisories across three packages. Debian changes package coverage, libc and collation risk while retaining the vulnerable helper. No candidate warrants a switch.
+
+Each manifest passed an isolated PostgreSQL-only Compose test with a unique project, random credentials, no published port and fresh storage. Checked health, manifest, server version 180007, rejected wrong password, authenticated TCP SELECT 1, PGDATA at `/var/lib/postgresql/18/docker`, exit 0 without OOM and the same cluster ID after down and recreation. All eight disposable volumes were removed. This establishes same-image persistence only. No cross-distribution data reuse or owner volume access.
+
+At the January 7 review, check for an official 18.x rebuild with fixed BusyBox and a newly compiled gosu. Compare [server advisories](https://www.postgresql.org/support/security/18/) separately. Verify both manifests with a current DB, repeat binary and disposable storage checks, then require the full hosted workflow on the reviewed change. If still blocked, retain the gate and let the proposals lapse unless individually resolved under the [policy](security-exceptions.md).
