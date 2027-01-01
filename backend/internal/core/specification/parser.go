@@ -23,6 +23,7 @@ type Document struct {
 	OpenAPI, Title, Version, Description string
 	Paths                                []string
 	Operations                           []Operation
+	Schemas                              SchemaGraph
 }
 
 var (
@@ -118,7 +119,7 @@ func parse(ctx context.Context, data []byte) (result Document, err error) {
 		}
 		return Document{}, fmt.Errorf("%w: check info, paths, operations and components", ErrInvalid)
 	}
-	return normalize(ctx, &spec, pathRefs)
+	return normalize(ctx, &spec, pathRefs, root)
 }
 
 func offlineLoader(ctx context.Context) *openapi3.Loader {

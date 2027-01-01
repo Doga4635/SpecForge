@@ -1,6 +1,6 @@
 # Product requirements
 
-The [initial parser](adr/0005-openapi-parser.md) implements part of FR-01 through FR-03. Task 009 supplies the [operation inventory](architecture.md#operation-inventory) for FR-03. Schema details, located diagnostics, imports and user-facing inspection remain planned. The MVP ends with phase 9 of the [roadmap](roadmap.md). The detailed support subset and operational limits below are proposals for review.
+The [initial parser](adr/0005-openapi-parser.md) implements part of FR-01 through FR-03. Task 009 supplies the [operation inventory](architecture.md#operation-inventory) for FR-03. Task 010 adds the [schema graph](architecture.md#normalized-schemas). Located diagnostics, imports and user-facing inspection remain planned. The MVP ends with phase 9 of the [roadmap](roadmap.md). The detailed support subset and operational limits below are proposals for review.
 
 ## Goals and users
 
@@ -29,6 +29,20 @@ Backend engineers need repeatable evidence of contract drift while changing a se
 | FR-11 | Dashboard | Complete all three journeys through an accessible basic UI including empty, loading, error and partial-result states. |
 | FR-12 | Automated verification | Unit and isolated integration suites exercise both success and failure paths for the engine and adapters. |
 | FR-13 | Local demo | From a clean checkout, documented Docker Compose steps reproduce a known compliant response and a deliberate mismatch against a local fixture. |
+
+## Schema representation
+
+The current [OpenAPI 3.0.x parser](adr/0005-openapi-parser.md) validates document structure. All instance evaluation and generation in the proposed matrix below remain future work.
+
+| Feature | Stored for inspection | Deferred behavior |
+| --- | --- | --- |
+| Scalars | Explicit type or absence, format, nullable, readOnly, writeOnly, deprecated, defaults, examples and enums | Type inference, direction filtering, value selection and validation |
+| Numbers and strings | Exact bounds and multiples, boolean exclusive bounds, length counts, raw patterns and formats | Numeric comparisons, Unicode character length checks, pattern compilation and format assertions. Lengths are not byte counts. |
+| Objects and arrays | Properties, required names, all four additionalProperties states, items, count constraints and uniqueness | Payload construction, uniqueness and constraint enforcement |
+| Sharing and composition | Named components, links, recursion, ordered alternatives, not and discriminator metadata | Flattening, alternative selection, discriminator dispatch and recursive generation |
+| Other metadata | XML details, external documentation and vendor extension semantics are outside the graph | Retain source for later classification. Missing representation grants no execution support. |
+
+Unsupported versions, invalid documents, prohibited references and exceeded limits fail import. A valid graph alone conveys no generation eligibility.
 
 ## Proposed initial support matrix
 

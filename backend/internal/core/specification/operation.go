@@ -3,9 +3,11 @@ package specification
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -32,9 +34,6 @@ type Parameter struct {
 	Schema  *Schema
 	Content []MediaType
 }
-
-// A nil *Schema means absent. An empty Ref means inline.
-type Schema struct{ Ref string }
 
 type MediaType struct {
 	Name   string
@@ -68,6 +67,7 @@ const (
 )
 
 type normalizer struct {
+	graphBuilder
 	items, bytes int
 }
 
@@ -85,8 +85,13 @@ func (n *normalizer) charge(ctx context.Context, fields ...string) error {
 	return nil
 }
 
-func normalize(ctx context.Context, spec *openapi3.T, refs map[string]string) (Document, error) {
+func normalize(ctx context.Context, spec *openapi3.T, refs map[string]string, root map[string]any) (Document, error) {
 	var n normalizer
+	n.root = root
+	n.ids = make(map[jsontext.Pointer]SchemaID)
+	if err := n.components(ctx, spec.Components); err != nil {
+		return Document{}, err
+	}
 	d := Document{
 		OpenAPI: spec.OpenAPI, Title: spec.Info.Title, Version: spec.Info.Version,
 		Description: spec.Info.Description, Paths: spec.Paths.Keys(),
@@ -99,19 +104,28 @@ func normalize(ctx context.Context, spec *openapi3.T, refs map[string]string) (D
 			return Document{}, err
 		}
 		item := spec.Paths.Value(path)
+		base := jsontext.Pointer("/paths").AppendToken(path)
+		if item.Ref != "" {
+			var err error
+			base, _, err = n.source(ctx, base)
+			if err != nil {
+				return Document{}, err
+			}
+		}
 		ops := item.Operations()
 		for _, method := range slices.Sorted(maps.Keys(ops)) {
-			op, err := n.operation(ctx, path, method, refs[path], item.Parameters, ops[method])
+			op, err := n.operation(ctx, base, path, method, refs[path], item.Parameters, ops[method])
 			if err != nil {
 				return Document{}, err
 			}
 			d.Operations = append(d.Operations, op)
 		}
 	}
+	d.Schemas = n.graph
 	return d, nil
 }
 
-func (n *normalizer) operation(ctx context.Context, path, method, pathRef string, inherited openapi3.Parameters, src *openapi3.Operation) (Operation, error) {
+func (n *normalizer) operation(ctx context.Context, base jsontext.Pointer, path, method, pathRef string, inherited openapi3.Parameters, src *openapi3.Operation) (Operation, error) {
 	op := Operation{
 		Path: path, Method: method, ID: src.OperationID, Summary: src.Summary, Description: src.Description,
 		Deprecated: src.Deprecated, PathItemRef: pathRef,
@@ -126,7 +140,8 @@ func (n *normalizer) operation(ctx context.Context, path, method, pathRef string
 		op.Tags = append(op.Tags, tag)
 	}
 	var err error
-	op.Parameters, err = n.parameters(ctx, inherited, src.Parameters)
+	location := base.AppendToken(strings.ToLower(method))
+	op.Parameters, err = n.parameters(ctx, base, location, inherited, src.Parameters)
 	if err != nil {
 		return Operation{}, err
 	}
@@ -141,7 +156,11 @@ func (n *normalizer) operation(ctx context.Context, path, method, pathRef string
 		if err := n.charge(ctx, r.Ref, body.Description); err != nil {
 			return Operation{}, err
 		}
-		content, err := n.content(ctx, body.Content)
+		bodyPath, _, err := n.source(ctx, location.AppendToken("requestBody"))
+		if err != nil {
+			return Operation{}, err
+		}
+		content, err := n.content(ctx, bodyPath, body.Content)
 		if err != nil {
 			return Operation{}, err
 		}
@@ -151,7 +170,7 @@ func (n *normalizer) operation(ctx context.Context, path, method, pathRef string
 		return Operation{}, fmt.Errorf("%w: operation responses required", ErrInvalid)
 	}
 	for _, key := range src.Responses.Keys() {
-		response, err := n.response(ctx, key, src.Responses.Value(key))
+		response, err := n.response(ctx, location.AppendToken("responses").AppendToken(key), key, src.Responses.Value(key))
 		if err != nil {
 			return Operation{}, err
 		}
@@ -162,15 +181,23 @@ func (n *normalizer) operation(ctx context.Context, path, method, pathRef string
 
 // Each list was independently checked for duplicate (in,name) pairs by
 // validation. A local definition replaces the entire inherited parameter.
-func (n *normalizer) parameters(ctx context.Context, inherited, local openapi3.Parameters) ([]Parameter, error) {
+func (n *normalizer) parameters(ctx context.Context, base, location jsontext.Pointer, inherited, local openapi3.Parameters) ([]Parameter, error) {
 	type identity struct{ in, name string }
-	effective := make(map[identity]*openapi3.ParameterRef)
-	for _, list := range []openapi3.Parameters{inherited, local} {
-		for _, r := range list {
+	type parameterSource struct {
+		ref   *openapi3.ParameterRef
+		path  jsontext.Pointer
+		index int
+	}
+	effective := make(map[identity]parameterSource)
+	for _, group := range []struct {
+		path jsontext.Pointer
+		list openapi3.Parameters
+	}{{base, inherited}, {location, local}} {
+		for i, r := range group.list {
 			if r == nil || r.Value == nil {
 				return nil, ErrReference
 			}
-			effective[identity{r.Value.In, r.Value.Name}] = r
+			effective[identity{r.Value.In, r.Value.Name}] = parameterSource{r, group.path, i}
 		}
 	}
 	keys := slices.SortedFunc(maps.Keys(effective), func(a, b identity) int {
@@ -178,7 +205,8 @@ func (n *normalizer) parameters(ctx context.Context, inherited, local openapi3.P
 	})
 	var out []Parameter
 	for _, key := range keys {
-		r := effective[key]
+		source := effective[key]
+		r := source.ref
 		p := r.Value
 		param := Parameter{
 			Name: p.Name, In: p.In, Ref: r.Ref, Description: p.Description,
@@ -201,12 +229,15 @@ func (n *normalizer) parameters(ctx context.Context, inherited, local openapi3.P
 		if err := n.charge(ctx, p.Name, p.In, r.Ref, p.Description, param.Style); err != nil {
 			return nil, err
 		}
-		var err error
-		param.Schema, err = n.schema(ctx, p.Schema)
+		paramPath, _, err := n.source(ctx, source.path.AppendToken("parameters").AppendToken(strconv.Itoa(source.index)))
 		if err != nil {
 			return nil, err
 		}
-		param.Content, err = n.content(ctx, p.Content)
+		param.Schema, err = n.schema(ctx, p.Schema, paramPath.AppendToken("schema"), 1)
+		if err != nil {
+			return nil, err
+		}
+		param.Content, err = n.content(ctx, paramPath, p.Content)
 		if err != nil {
 			return nil, err
 		}
@@ -215,26 +246,13 @@ func (n *normalizer) parameters(ctx context.Context, inherited, local openapi3.P
 	return out, nil
 }
 
-func (n *normalizer) schema(ctx context.Context, r *openapi3.SchemaRef) (*Schema, error) {
-	if r == nil {
-		return nil, nil
-	}
-	if r.Value == nil {
-		return nil, ErrReference
-	}
-	if err := n.charge(ctx, r.Ref); err != nil {
-		return nil, err
-	}
-	return &Schema{Ref: r.Ref}, nil
-}
-
-func (n *normalizer) content(ctx context.Context, src openapi3.Content) ([]MediaType, error) {
+func (n *normalizer) content(ctx context.Context, base jsontext.Pointer, src openapi3.Content) ([]MediaType, error) {
 	var out []MediaType
 	for _, name := range slices.Sorted(maps.Keys(src)) {
 		if err := n.charge(ctx, name); err != nil {
 			return nil, err
 		}
-		schema, err := n.schema(ctx, src[name].Schema)
+		schema, err := n.schema(ctx, src[name].Schema, base.AppendToken("content").AppendToken(name).AppendToken("schema"), 1)
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +271,7 @@ func validResponseKey(key string) bool {
 	return key[1:] == "XX" || (key[1] >= '0' && key[1] <= '9' && key[2] >= '0' && key[2] <= '9')
 }
 
-func (n *normalizer) response(ctx context.Context, key string, r *openapi3.ResponseRef) (Response, error) {
+func (n *normalizer) response(ctx context.Context, location jsontext.Pointer, key string, r *openapi3.ResponseRef) (Response, error) {
 	if !validResponseKey(key) {
 		return Response{}, fmt.Errorf("%w: expected status, uppercase status range or default", ErrInvalid)
 	}
@@ -265,8 +283,11 @@ func (n *normalizer) response(ctx context.Context, key string, r *openapi3.Respo
 	if err := n.charge(ctx, key, r.Ref, res.Description); err != nil {
 		return Response{}, err
 	}
-	var err error
-	res.Content, err = n.content(ctx, src.Content)
+	base, _, err := n.source(ctx, location)
+	if err != nil {
+		return Response{}, err
+	}
+	res.Content, err = n.content(ctx, base, src.Content)
 	if err != nil {
 		return Response{}, err
 	}
@@ -286,11 +307,15 @@ func (n *normalizer) response(ctx context.Context, key string, r *openapi3.Respo
 			return Response{}, err
 		}
 		header := Header{Name: name, Description: h.Description, Ref: ref.Ref, Required: h.Required, Deprecated: h.Deprecated}
-		header.Schema, err = n.schema(ctx, h.Schema)
+		headerPath, _, err := n.source(ctx, base.AppendToken("headers").AppendToken(name))
 		if err != nil {
 			return Response{}, err
 		}
-		header.Content, err = n.content(ctx, h.Content)
+		header.Schema, err = n.schema(ctx, h.Schema, headerPath.AppendToken("schema"), 1)
+		if err != nil {
+			return Response{}, err
+		}
+		header.Content, err = n.content(ctx, headerPath, h.Content)
 		if err != nil {
 			return Response{}, err
 		}

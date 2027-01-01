@@ -1,0 +1,23 @@
+{
+  "openapi":"3.0.4",
+  "info":{"version":"1","title":"Graph"},
+  "paths":{},
+  "components":{"schemas":{
+    "Free":{
+      "enum":[null,false,0,"",[],{}],
+      "example":{"a":{},"z":[null,9007199254740993,false]},
+      "default":null
+    },
+    "Ratio":{"minimum":-1.25,"multipleOf":0.10000000000000001,"type":"number","nullable":true,"deprecated":false},
+    "Root":{
+      "type":"object","title":"Record","description":"Sample",
+      "required":["count","missing"],"maxProperties":10,"minProperties":0,
+      "properties":{
+        "count":{"type":"integer","format":"int64","writeOnly":true,"minimum":0,"exclusiveMinimum":false,"maximum":9007199254740993,"exclusiveMaximum":true,"default":0},
+        "data":{"type":"array","minItems":0,"maxItems":5,"uniqueItems":false,"items":{"$ref":"#/components/schemas/Root"}},
+        "label":{"type":"string","format":"unknown-format","minLength":0,"maxLength":12,"pattern":"[","nullable":false,"readOnly":true,"example":""}
+      },
+      "additionalProperties":{"type":"boolean"}
+    }
+  }}
+}

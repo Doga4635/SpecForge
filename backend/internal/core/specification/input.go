@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -116,10 +117,18 @@ func yamlValue(n *yaml.Node, depth int) (any, error) {
 		}
 		return list, nil
 	case yaml.ScalarNode:
+		// A number beyond YAML's native numeric range can be tagged as a string.
+		// Keep unquoted JSON numbers numeric even in that case.
+		if n.Style == 0 && len(n.Value) > 0 && (n.Value[0] == '-' || n.Value[0] >= '0' && n.Value[0] <= '9') && jsontext.Value(n.Value).IsValid() {
+			return json.Number(n.Value), nil
+		}
 		switch n.ShortTag() {
 		case "!!str", "!!timestamp":
 			return n.Value, nil
-		case "!!bool", "!!null", "!!int", "!!float":
+		case "!!int", "!!float":
+			// Non-JSON numeric syntax has no supported lossless conversion.
+			return nil, ErrSyntax
+		case "!!bool", "!!null":
 			var v any
 			if err := n.Decode(&v); err == nil {
 				return v, nil
@@ -142,6 +151,11 @@ func (b *limits) check(ctx context.Context, v any, depth int) error {
 	switch x := v.(type) {
 	case map[string]any:
 		for _, key := range slices.Sorted(maps.Keys(x)) {
+			if key == "discriminator" {
+				if err := checkMapping(x[key]); err != nil {
+					return err
+				}
+			}
 			if key == "$ref" {
 				b.refs++
 				if b.refs > maxRefs {
@@ -167,6 +181,30 @@ func (b *limits) check(ctx context.Context, v any, depth int) error {
 			if err := b.check(ctx, child, depth+1); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// The loader may follow slash-containing discriminator mappings. Restrict
+// them to local fragments or bare component names before invoking it.
+func checkMapping(value any) error {
+	d, _ := value.(map[string]any)
+	mapping, _ := d["mapping"].(map[string]any)
+	for _, key := range slices.Sorted(maps.Keys(mapping)) {
+		target, ok := mapping[key].(string)
+		if !ok {
+			continue
+		}
+		if strings.HasPrefix(target, "#/") {
+			fragment, err := url.PathUnescape(target[1:])
+			if err != nil || !jsontext.Pointer(fragment).IsValid() {
+				return ErrReference
+			}
+			continue
+		}
+		if strings.ContainsAny(target, "/\\:?#") {
+			return ErrExternal
 		}
 	}
 	return nil

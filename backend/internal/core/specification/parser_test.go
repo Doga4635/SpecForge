@@ -24,11 +24,18 @@ func TestCatalog(t *testing.T) {
 	want := Document{
 		OpenAPI: "3.0.3", Title: "Catalog", Description: "Sample catalog", Version: "1.2",
 		Paths: []string{"/about", "/empty", "/items"},
+		Schemas: SchemaGraph{
+			Components: []NamedSchema{{Name: "Item", Schema: Schema{ID: 1}}},
+			Nodes: []SchemaNode{
+				{ID: 1, Type: new("object"), Properties: []NamedSchema{{Name: "label", Schema: Schema{ID: 2}}}},
+				{ID: 2, Type: new("string"), Nullable: new(true)},
+			},
+		},
 		Operations: []Operation{
 			{Path: "/about", Method: "HEAD", Responses: []Response{{Key: "default", Description: "Available"}}},
 			{Path: "/items", Method: "GET", ID: "listItems", Summary: "List items",
 				Responses: []Response{{Key: "200", Description: "OK", Content: []MediaType{
-					{Name: "application/json", Schema: &Schema{Ref: "#/components/schemas/Item"}},
+					{Name: "application/json", Schema: &Schema{ID: 1, Ref: "#/components/schemas/Item"}},
 				}}}},
 			{Path: "/items", Method: "POST", Responses: []Response{{Key: "201", Description: "Created"}}},
 		},
@@ -170,6 +177,7 @@ func TestOffline(t *testing.T) {
 		}
 		input := extra(fmt.Sprintf(`"components":{"schemas":{"S":{"type":"object","properties":{"a":{"$ref":%q}}}}}`, ref))
 		reject(t, input, ErrExternal)
+		reject(t, schemas(fmt.Sprintf(`"S":{"discriminator":{"propertyName":"kind","mapping":{"k":%q}}}`, ref)), ErrExternal)
 		reject(t, "openapi: 3.0.4\npaths: {}\nx-a:\n  - $ref: '"+ref+"'", ErrExternal)
 	}
 	input := extra(fmt.Sprintf(`"servers":[{"url":%q}]`, server.URL))

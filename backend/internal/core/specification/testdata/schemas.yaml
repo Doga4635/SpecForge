@@ -1,0 +1,48 @@
+openapi: 3.0.4
+info: {title: Graph, version: "1"}
+paths: {}
+components:
+  schemas:
+    Root:
+      title: Record
+      description: Sample
+      type: object
+      required: [missing, count]
+      minProperties: 0
+      maxProperties: 10
+      additionalProperties: {type: boolean}
+      properties:
+        label:
+          type: string
+          pattern: "["
+          format: unknown-format
+          minLength: 0
+          maxLength: 12
+          readOnly: true
+          nullable: false
+          example: ""
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+          exclusiveMinimum: false
+          maximum: 9007199254740993
+          exclusiveMaximum: true
+          default: 0
+          writeOnly: true
+        data:
+          type: array
+          uniqueItems: false
+          minItems: 0
+          maxItems: 5
+          items: {$ref: '#/components/schemas/Root'}
+    Ratio:
+      type: number
+      minimum: -1.25
+      multipleOf: 0.10000000000000001
+      nullable: true
+      deprecated: false
+    Free:
+      default: null
+      example: {z: [null, 9007199254740993, false], a: {}}
+      enum: [null, false, 0, "", [], {}]

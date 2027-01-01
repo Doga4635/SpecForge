@@ -28,7 +28,7 @@ The [backend foundation](../README.md) now includes a standard-library Go server
 
 - **Objective** — Turn untrusted documents into inspectable contracts.
 - **Dependencies** — The owner authorized independent core work while Phase 2 remains blocked. Foundation approval is still required separately.
-- **Progress** — [Task 008](adr/0005-openapi-parser.md) implements in-memory parsing, structural validation, internal reference handling and ordered metadata. Task 009 adds [normalized operation metadata](architecture.md#operation-inventory) and output limits. Task 010 will address the bounded schema model. Located diagnostics and resource isolation remain open.
+- **Progress** — [Task 008](adr/0005-openapi-parser.md) implements in-memory parsing, structural validation, internal reference handling and ordered metadata. Task 009 adds [normalized operation metadata](architecture.md#operation-inventory) and output limits. Task 010 adds the [bounded schema graph](adr/0006-schema-reference-graph.md). Task 011 will classify capabilities and generation eligibility. Located diagnostics and resource isolation remain open.
 - **Scope** — FR-01–03, version detection, validation, internal pointers and normalized schemas.
 - **Deliverables** — Specification package, fixture corpus and located diagnostics.
 - **Acceptance** — Equivalent JSON and YAML yield matching inventories. Invalid versions and external references fail offline.

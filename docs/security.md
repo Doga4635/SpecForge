@@ -79,3 +79,19 @@ Before enabling execution, exercise the [security test suite](testing-strategy.m
 Task 009 keeps the literal $ref policy. A field in a vendor extension or example may contain ordinary data, but an internal pointer can also target such a subtree. Skipping those subtrees by key alone could miss active references. Before narrowing the policy, classify reference positions by dialect and resolved target type, retain the independent deny-all reader and add tests for both inert data and redirected references.
 
 A separate per-parse budget caps normalized output at 20,000 records and 4 MiB of string bytes. Count the document, each path, operation, tag, effective parameter, request body, response, header, media type and present schema, including repeated uses of shared definitions. Exceeding either budget returns ErrLimit and no partial document. These development ceilings bound logical output, excluding Go allocation overhead, intermediate sorting, reference resolution and validation. Context checks occur on Path Item hops and each output charge. They cannot interrupt synchronous third-party work. The metadata remains untrusted.
+
+### Schema graph limits
+
+Task 010 preserves the input ceilings and shares the operation budget of 20,000 charges and 4 MiB of strings across operations, graph nodes, links, names, annotations and source lookups. Lookups charge each pointer, including repeated alias hops. The following additional development limits apply to one parse.
+
+| Limit | Purpose |
+| --- | --- |
+| 1,024 unique nodes | Bound retained definitions, including unused component schemas |
+| 2,048 links | Count every schema use, including roots, properties, composition children, repeated and recursive targets |
+| 32 active new nodes and 32 alias hops per lookup | Bound construction stack and source-chain work independently |
+| 8,192 bytes per source lookup pointer | Limit temporary pointer parsing and indexing |
+| 128 KiB combined encoded defaults, examples and enum entries | Bound retained arbitrary JSON, including nested arrays and objects |
+
+The seven-node schema fixture and nine-node operation fixture fit well below these ceilings. The limits allow larger catalogs while separately constraining reuse. For example, 20 operations sharing 110 schema-bearing headers produce 2,200 links from just 110 targets. An exceeded ceiling returns ErrLimit and no partial document. Preflight, loading, validation, temporary pointer assembly and JSON encoding can allocate before accounting. Context checks between lookups, nodes, values and links cannot interrupt synchronous library work. These are logical limits, without a production CPU or memory guarantee.
+
+YAML numeric scalars must use JSON number syntax to avoid lossy conversion. Quote numeric-looking strings. Preflight rejects external-looking discriminator mapping destinations containing path or URI delimiters unless they start with `#/`. This excludes otherwise valid mappings to other documents, including relative references such as `./pets.yaml#/components/schemas/Cat` and absolute URLs. Local fragments must have valid percent escapes and JSON Pointer syntax after decoding. They are kept verbatim without checking the target or following it. A bare token like `pets.yaml` is indistinguishable from a component name and stays inert. Never open a mapping as a resource. The conservative scan can reject literal data in examples or extensions. The independent deny-all URI reader remains in place. Treat the entire graph, including arbitrary values and mapping strings, as potentially sensitive.
