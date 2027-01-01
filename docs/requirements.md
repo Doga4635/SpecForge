@@ -1,6 +1,6 @@
 # Product requirements
 
-The [initial parser](adr/0005-openapi-parser.md) implements part of FR-01 through FR-03. Task 009 supplies the [operation inventory](architecture.md#operation-inventory) for FR-03. Task 010 adds the [schema graph](architecture.md#normalized-schemas). Located diagnostics, imports and user-facing inspection remain planned. The MVP ends with phase 9 of the [roadmap](roadmap.md). The detailed support subset and operational limits below are proposals for review.
+The [initial parser](adr/0005-openapi-parser.md) implements part of FR-01 through FR-03. Task 009 supplies the [operation inventory](architecture.md#operation-inventory) for FR-03. Task 010 adds the [schema graph](architecture.md#normalized-schemas). Task 012 locates capability restrictions in valid normalized documents. Source locations for parser errors, imports and user-facing inspection remain planned. The MVP ends with phase 9 of the [roadmap](roadmap.md). The detailed support subset and operational limits below are proposals for review.
 
 ## Goals and users
 
@@ -42,7 +42,7 @@ The current [OpenAPI 3.0.x parser](adr/0005-openapi-parser.md) validates documen
 | Sharing and composition | Named components, links, recursion, ordered alternatives, not and discriminator metadata | Flattening, alternative selection, discriminator dispatch and recursive generation |
 | Other metadata | XML details, external documentation and vendor extension semantics are outside the graph | Retain source for later classification. Missing representation grants no execution support. |
 
-Unsupported versions, invalid documents, prohibited references and exceeded limits fail import. A valid graph alone conveys no generation eligibility. Task 011 implements the [classification matrix](schema-capabilities.md#matrix) for planned request generation and response validation. It conservatively flags conditions that the executable subset below still needs to resolve.
+Unsupported versions, invalid documents, prohibited references and exceeded limits fail import. A valid graph alone conveys no generation eligibility. Task 011 implements the [classification matrix](schema-capabilities.md#matrix) for planned request generation and response validation. Task 012 applies [operation eligibility rules](schema-capabilities.md#operation-eligibility) independently to those targets. An optional input can be omitted only as a restricted strategy. A usable response alternative preserves partial evidence. Full operation execution remains outside both assessments.
 
 ## Proposed initial support matrix
 

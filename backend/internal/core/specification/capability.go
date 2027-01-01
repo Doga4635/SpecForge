@@ -67,6 +67,10 @@ type analysis struct {
 // Classify analyzes a normalized document without resolving references.
 // On failure the entire result is discarded.
 func Classify(ctx context.Context, d Document) (Capabilities, error) {
+	return new(analysis).classify(ctx, d)
+}
+
+func (a *analysis) classify(ctx context.Context, d Document) (Capabilities, error) {
 	if err := ctx.Err(); err != nil {
 		return Capabilities{}, err
 	}
@@ -74,7 +78,8 @@ func Classify(ctx context.Context, d Document) (Capabilities, error) {
 	if size > maxSchemaNodes {
 		return Capabilities{}, ErrLimit
 	}
-	a := analysis{children: make([][]int, size), incoming: make([]int, size)}
+	a.children = make([][]int, size)
+	a.incoming = make([]int, size)
 	a.result.Schemas = make([]SchemaCapability, size)
 	if err := a.index(ctx, d); err != nil {
 		return Capabilities{}, err

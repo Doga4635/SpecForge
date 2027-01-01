@@ -30,7 +30,13 @@ Properties are named links. Required names stand independently, including names 
 
 ### Schema capabilities
 
-Call `specification.Classify(ctx, doc)` after parsing. The independent analysis uses only the normalized document. It returns schema results in ID order and operation uses by normalized position. The [policy](schema-capabilities.md) defines target-specific findings and aggregation over strongly connected components. Keeping findings local avoids duplicating diagnostics along shared paths. Consumers must follow links to trace inherited restrictions. Invalid graph relationships return ErrGraph. Budget or context failures return ErrLimit or the context error. Every failure discards the analysis.
+Call `specification.Classify(ctx, doc)` after parsing. The independent analysis uses only the normalized document. It returns schema results in ID order and operation uses by normalized position. The [policy](schema-capabilities.md) defines target-specific findings and aggregation over strongly connected components. Keeping findings local avoids duplicating diagnostics along shared paths. Consumers of Classify alone must follow links to trace inherited restrictions. Invalid graph relationships return ErrGraph. Budget or context failures return ErrLimit or the context error. Every failure discards the analysis.
+
+### Located analysis
+
+[Analyze](../backend/internal/core/specification/diagnostics.go) runs the same classifier once and reuses its validated adjacency lists and ordered schema uses. The returned Analysis contains Capabilities plus Operations aligned with Document.Operations. [Operation rules](../backend/internal/core/specification/eligibility.go) preserve each original schema level and separately assess its use. A breadth-first walk locates inherited restrictions for each site without changing the graph. Unused definitions remain in Capabilities. They produce no operation diagnostics.
+
+Future generators should inspect Generation and each request site before selecting an input strategy. Validators should inspect Validation, the individual Responses and matching sites before deciding which checks are possible. See the [eligibility rules](schema-capabilities.md#operation-eligibility). The caller must check errors first. Independent calls may share an unchanged document. Results have independent storage. No analysis confers execution permission.
 
 ## Foundation CI
 
@@ -105,7 +111,7 @@ The entry point reads trusted configuration and wires concrete dependencies. App
 
 | Boundary | Owns | Must stay outside |
 | --- | --- | --- |
-| Specification | Bounded loading from supplied bytes, parsing, structural validation, local reference graph, normalized operations and schemas, capability classification | URL fetching, database identifiers, HTTP handlers |
+| Specification | Bounded loading from supplied bytes, parsing, structural validation, local reference graph, normalized operations and schemas, located capability and eligibility analysis | URL fetching, database identifiers, HTTP handlers |
 | Generation | Ordered cases, metadata, supported constraints, diagnostics and budget accounting | Live requests, mutable global randomness |
 | Execution | Safe request construction, mandatory target policy, controlled outbound HTTP, context cancellation, limits and classified failures | Login, user permissions, response verdicts |
 | Contract validation | Documented status, content type and schema checks, structured violations | Network calls and storage |
