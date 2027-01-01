@@ -42,7 +42,7 @@ The current [OpenAPI 3.0.x parser](adr/0005-openapi-parser.md) validates documen
 | Sharing and composition | Named components, links, recursion, ordered alternatives, not and discriminator metadata | Flattening, alternative selection, discriminator dispatch and recursive generation |
 | Other metadata | XML details, external documentation and vendor extension semantics are outside the graph | Retain source for later classification. Missing representation grants no execution support. |
 
-Unsupported versions, invalid documents, prohibited references and exceeded limits fail import. A valid graph alone conveys no generation eligibility.
+Unsupported versions, invalid documents, prohibited references and exceeded limits fail import. A valid graph alone conveys no generation eligibility. Task 011 implements the [classification matrix](schema-capabilities.md#matrix) for planned request generation and response validation. It conservatively flags conditions that the executable subset below still needs to resolve.
 
 ## Proposed initial support matrix
 

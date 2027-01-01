@@ -6,7 +6,7 @@ The running API still consists of the entry point, environment configuration and
 
 Call `(specification.Parser{}).Parse(ctx, data)` with bytes. A successful Document contains OpenAPI version, title, API version, optional description, paths and operations sorted by path then uppercase method in byte order. Each operation includes its path, method, optional ID and summary. Paths without operations remain visible. The library model stays private. See [ADR 0005](adr/0005-openapi-parser.md).
 
-Use errors.Is with ErrEmpty, ErrLimit, ErrSyntax, ErrVersion, ErrInvalid, ErrExternal, ErrReference or the standard context cancellation and deadline errors. Failures return a zero Document. Rule codes can help diagnose structure errors. Located diagnostics and capability classification remain planned.
+Use errors.Is with ErrEmpty, ErrLimit, ErrSyntax, ErrVersion, ErrInvalid, ErrExternal, ErrReference or the standard context cancellation and deadline errors. Failures return a zero Document. Rule codes can help diagnose structure errors. Source-located diagnostics remain planned.
 
 ### Operation inventory
 
@@ -27,6 +27,10 @@ SchemaNode preserves declared type, format, pattern, descriptive metadata, optio
 Exact extraction applies only after kin-openapi decodes and structurally validates the document using float64 bounds and multiples. For example, `minimum: 1e400` overflows during decoding and a positive `multipleOf: 1e-400` rounds to zero and fails the positivity check. A minimum of `1e-400` survives extraction with its original spelling. Structural success provides no assurance of satisfiable bounds. The parser accepts a minimum of 9007199254740993 with a maximum of 9007199254740992 and retains both tokens. It performs no exact range or instance checks.
 
 Properties are named links. Required names stand independently, including names without a declared property. AdditionalProperties has either an Allowed boolean pointer, a Schema link or neither for omission. Items and composition keywords also link by ID. Discriminator mappings preserve strings as inert metadata. Recursive links have no expansion or generation semantics.
+
+### Schema capabilities
+
+Call `specification.Classify(ctx, doc)` after parsing. The independent analysis uses only the normalized document. It returns schema results in ID order and operation uses by normalized position. The [policy](schema-capabilities.md) defines target-specific findings and aggregation over strongly connected components. Keeping findings local avoids duplicating diagnostics along shared paths. Consumers must follow links to trace inherited restrictions. Invalid graph relationships return ErrGraph. Budget or context failures return ErrLimit or the context error. Every failure discards the analysis.
 
 ## Foundation CI
 
@@ -101,7 +105,7 @@ The entry point reads trusted configuration and wires concrete dependencies. App
 
 | Boundary | Owns | Must stay outside |
 | --- | --- | --- |
-| Specification | Bounded loading from supplied bytes, parsing, structural validation, local reference graph, normalized operations and schemas | URL fetching, database identifiers, HTTP handlers |
+| Specification | Bounded loading from supplied bytes, parsing, structural validation, local reference graph, normalized operations and schemas, capability classification | URL fetching, database identifiers, HTTP handlers |
 | Generation | Ordered cases, metadata, supported constraints, diagnostics and budget accounting | Live requests, mutable global randomness |
 | Execution | Safe request construction, mandatory target policy, controlled outbound HTTP, context cancellation, limits and classified failures | Login, user permissions, response verdicts |
 | Contract validation | Documented status, content type and schema checks, structured violations | Network calls and storage |
