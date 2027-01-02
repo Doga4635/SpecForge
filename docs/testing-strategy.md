@@ -240,3 +240,9 @@ go test ./internal/core/generation -run='^$' -bench=. -benchmem -count=3
 ```
 
 Generation benchmarks exclude preparation and restore capacities between iterations. Arithmetic includes a fresh work counter. Record the environment and all samples. Fuzzing, statement coverage and microbenchmarks leave application gates, suite costs and peak memory open.
+
+## Task 017 request construction
+
+Run the backend regressions above. From backend run `go test ./internal/core/generation -run='^$' -fuzz='^FuzzRequest$' -fuzztime=60s -parallel=2`. For a diagnostic control repeat with `-fuzztime=30s` and `-fuzzminimizetime=0s`. Record starting corpus sizes separately. Then run the three-sample generation benchmark command separately. BenchmarkRequest measures scalar, mixed-location, JSON object body and encoding-heavy construction with prepared sessions and restored allowances.
+
+The [request tests](../backend/internal/core/generation/request_test.go) compare independently specified output for normalized JSON and YAML operations. The [serialization tests](../backend/internal/core/generation/serialize_test.go) cover malformed inputs, omissions, injection, unsupported styles, exact limits, shared capacity and interruption. FuzzRequest checks repeated path segments and query round trips with standard decoders, verifies header bytes and predicts failures independently for valid UTF-8 strings up to 4096 bytes. See the [review evidence](task-017-final-review.md) for campaign limitations. This evidence covers the offline [matrix](request-construction.md#serialization-matrix). Application import gating, destination checks, peak memory and full serialization conformance remain open.

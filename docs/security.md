@@ -114,3 +114,7 @@ Only indexes, fixed messages and policy codes enter located diagnostics. Context
 ## Offline generation foundation
 
 [Task 015](adr/0007-generation-domain.md#limits-and-cancellation) adds finite configuration, strict logical values and local counters. Keep documents immutable and check parse errors before preparation. Treat cases, policy IDs, pointers and operation identifiers as sensitive. Allowlist validated diagnostic codes only. No authorization, target lookup, credentials or outbound I/O occurs. The [schema generator](schema-values.md#limits-and-interruption) checks graph restrictions, numeric expansion, nesting, bytes and work before publication. Keep the same counters for repeated calls. The application import gate and execution policy remain open.
+
+## Offline request construction
+
+[BuildRequest](request-construction.md) rejects ambiguous traversal, unsafe field names and values, and case-insensitive header collisions. It permits only a small set of metadata headers. Cookies and execution-controlled headers are unavailable. Treat the result, including serialized text and identifiers, as sensitive. Only fixed codes and messages are suitable for logging. No URL resolution or outbound authorization occurs. A later execution adapter must enforce the [remote execution policy](#default-remote-execution-policy) at the actual destination and prevent reinterpretation of encoded components.

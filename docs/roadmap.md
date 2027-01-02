@@ -47,13 +47,13 @@ The [backend foundation](../README.md) now includes a standard-library Go server
 
 ### Approved Phase 4 sequence
 
-Task 015 is committed. Task 016 is implemented locally for owner review within the Phase 3 capability policy. FR-04 through FR-06 remain open. The support subset and numerical budgets remain provisional.
+Tasks 015 and 016 are committed. Task 017 is implemented locally for review within the Phase 3 capability policy. FR-04 through FR-06 remain open. The support subset and numerical budgets remain provisional.
 
 | Task | Responsibility |
 | --- | --- |
 | 015 | [Generation architecture and domain model](adr/0007-generation-domain.md) |
 | 016 | [Deterministic schema value generation](schema-values.md) |
-| 017 | Request construction and parameter serialization, with live execution reserved for Phase 5 |
+| 017 | [Request construction and parameter serialization](request-construction.md), with live execution reserved for Phase 5 |
 | 018 | Positive test case generation |
 | 019 | Negative test case generation |
 | 020 | Boundary value test generation |

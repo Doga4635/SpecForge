@@ -36,10 +36,10 @@ type Candidate struct {
 // Use sequentially, including through copies. Do not mutate any storage
 // reachable from the document during the session or reuse it across revisions.
 type Generator struct {
-	doc                             spec.Document
-	analysis                        spec.Analysis
-	depth                           int
-	work, output, messages, origins *Budget
+	doc                                         spec.Document
+	analysis                                    spec.Analysis
+	depth                                       int
+	work, output, messages, origins, serialized *Budget
 }
 
 func NewGenerator(ctx context.Context, d spec.Document, c Config) (*Generator, error) {
@@ -56,7 +56,8 @@ func NewGenerator(ctx context.Context, d spec.Document, c Config) (*Generator, e
 	out, _ := NewBudget(cfg.TotalBytes)
 	messages, _ := NewBudget(cfg.Diagnostics)
 	origins, _ := NewBudget(maxBytes)
-	return &Generator{d, a, cfg.Depth, w, out, messages, origins}, nil
+	serialized, _ := NewBudget(cfg.TotalBytes)
+	return &Generator{doc: d, analysis: a, depth: cfg.Depth, work: w, output: out, messages: messages, origins: origins, serialized: serialized}, nil
 }
 
 type run struct {
@@ -102,6 +103,15 @@ func (r *run) failure(c Candidate, d Diagnostic, p problem) Candidate {
 	case cancelled:
 		c.Status = Interrupted
 		return c
+	case missingInput, invalidValue, unsafeEncoding, conflict:
+		c.Status = Inconsistent
+		d.Code = Code(p)
+	case unsupportedWire, headerDenied:
+		c.Status = Unsupported
+		d.Code = UnsupportedSerialization
+	case invariant:
+		c.Status = Inconclusive
+		d.Code = InternalInvariant
 	case badInput:
 		c.Status = Inconsistent
 		d.Code = InconsistentInput
@@ -111,7 +121,7 @@ func (r *run) failure(c Candidate, d Diagnostic, p problem) Candidate {
 	case emptyDomain:
 		c.Status = Unsatisfiable
 		d.Code = StrategyLimitation
-	case uncertain, mismatch:
+	case uncertain, mismatch, witnessGap:
 		c.Status = Inconclusive
 		d.Code = StrategyLimitation
 	default:
@@ -173,19 +183,8 @@ func (g *Generator) Generate(ctx context.Context, operation, site int) Candidate
 		return r.failure(c, d, p)
 	}
 	left := min(128<<10, *g.output.remaining)
-	raw, p := r.build(s.ID, 0, left)
+	v, p := r.witness(s, left)
 	if p != "" {
-		return r.failure(c, d, p)
-	}
-	r.definition = s.ID
-	if p = r.charge(1 + len(raw)/256); p != "" {
-		return r.failure(c, d, p)
-	}
-	v, err := NewValue(spec.JSONValue(raw))
-	if err != nil {
-		return r.failure(c, d, mismatch)
-	}
-	if p = r.check(s.ID, string(v.raw), 0, true); p != "" {
 		return r.failure(c, d, p)
 	}
 	r.definition = s.ID
@@ -232,4 +231,25 @@ func (r *run) policy(s spec.Site) problem {
 		return blocked
 	}
 	return ""
+}
+
+// witness constructs and checks a value without publishing it. The enclosing
+// value or request owns the single retained-output debit.
+func (r *run) witness(s spec.Site, left int) (Value, problem) {
+	raw, p := r.build(s.ID, 0, left)
+	if p != "" {
+		return Value{}, p
+	}
+	r.definition = s.ID
+	if p = r.charge(1 + len(raw)/256); p != "" {
+		return Value{}, p
+	}
+	v, err := NewValue(spec.JSONValue(raw))
+	if err != nil {
+		return Value{}, mismatch
+	}
+	if p = r.check(s.ID, string(v.raw), 0, true); p != "" {
+		return Value{}, p
+	}
+	return v, ""
 }

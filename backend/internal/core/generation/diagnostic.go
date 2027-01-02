@@ -3,12 +3,18 @@ package generation
 type Code string
 
 const (
-	UnsupportedCapability Code = "unsupported_capability"
-	IneligibleOperation   Code = "ineligible_operation"
-	InvalidConfig         Code = "invalid_config"
-	InconsistentInput     Code = "inconsistent_input"
-	LimitReached          Code = "limit_reached"
-	StrategyLimitation    Code = "strategy_limitation"
+	MissingInput             Code = "missing_required_input"
+	InvalidValue             Code = "invalid_value"
+	UnsafeEncoding           Code = "unsafe_encoding"
+	ConflictingInput         Code = "conflicting_input"
+	UnsupportedSerialization Code = "unsupported_serialization"
+	InternalInvariant        Code = "internal_invariant"
+	UnsupportedCapability    Code = "unsupported_capability"
+	IneligibleOperation      Code = "ineligible_operation"
+	InvalidConfig            Code = "invalid_config"
+	InconsistentInput        Code = "inconsistent_input"
+	LimitReached             Code = "limit_reached"
+	StrategyLimitation       Code = "strategy_limitation"
 )
 
 // Diagnostic refers to normalized analysis by position. Site and Finding
@@ -22,6 +28,18 @@ type Diagnostic struct {
 
 func (d Diagnostic) Message() string {
 	switch d.Code {
+	case MissingInput:
+		return "A required request input is missing."
+	case InvalidValue:
+		return "The value violates the represented schema."
+	case UnsafeEncoding:
+		return "The input cannot be encoded safely."
+	case ConflictingInput:
+		return "Request inputs conflict."
+	case UnsupportedSerialization:
+		return "This request representation is outside the supported subset."
+	case InternalInvariant:
+		return "The prepared request metadata is inconsistent."
 	case UnsupportedCapability:
 		return "A capability is outside the supported subset."
 	case IneligibleOperation:
@@ -47,7 +65,7 @@ func (d Diagnostic) Validate() error {
 		return ErrModel
 	}
 	switch d.Code {
-	case UnsupportedCapability, IneligibleOperation, StrategyLimitation:
+	case UnsupportedCapability, IneligibleOperation, StrategyLimitation, MissingInput, InvalidValue, UnsafeEncoding, ConflictingInput, UnsupportedSerialization, InternalInvariant:
 		if global {
 			return ErrModel
 		}
