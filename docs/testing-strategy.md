@@ -1,6 +1,6 @@
 # Testing strategy
 
-The backend currently tests configuration, HTTP liveness routing and cancellation during serving. Run `make test` at the repository root. The frontend shell has the regression checks below. Engine, persistence and end-to-end product suites remain planned. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
+The backend currently tests configuration, HTTP liveness routing and cancellation during serving. Run `make test` at the repository root. The frontend shell has the regression checks below. Core checks are listed below. Persistence and end-to-end product suites remain planned. Map each test to a [requirement](requirements.md) or specific regression. Keep fast tests independent of PostgreSQL, containers, live DNS and public services.
 
 ## Local container regression checks
 
@@ -224,3 +224,7 @@ See the [acceptance matrix](phase-3-review.md), [reproduction commands](phase-3-
 ## Task 014 import diagnostics
 
 Run the [diagnostic tests](../backend/internal/core/specification/import_error_test.go) alongside the existing successful pipeline, offline and budget suites. Compare exact pointers across encodings, syntax marks, sensitive keys, chained references, cancellation, unused declarations and escaped pointer limits. FuzzSpecification compares diagnostic copies and private pointers, checks bounds and fails on recovered panics. See the [local review](phase-3-review.md#task-014-verification) for commands and results.
+
+## Task 015 generation contracts
+
+From backend run `go test -v ./internal/core/generation`, repeat both core packages with `-count=20` and run `go test -race -count=1 ./...`. Run `make backend-check` at the root. The [tests](../backend/internal/core/generation) compare JSON and YAML preparation, operation restrictions, normalized sites, rejected imports, exact values, diagnostic safety, expectations, outcomes and counter boundaries. Rejecting a zero document exercises only the parser and preparation boundaries. Full FR-02 needs application selection tests. Fresh-process case snapshots, independent validity checks and integrated truncation tests await strategies and assembly.

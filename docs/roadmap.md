@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phase 1 is complete. Phase 2 remains blocked. Phase 3 is in progress independently on `feat/openapi-specification-engine`. Phases 4–13 are planned. Each phase is a sequence of small tasks. Review the listed evidence before advancing. The [requirements](requirements.md) define MVP acceptance and the [test strategy](testing-strategy.md) defines verification.
+Phase 1 is complete. Phase 2 remains blocked. The owner accepted Phase 3 for its documented local technical scope and authorized Phase 4 development. Phases 5–13 are planned. Each phase is a sequence of small tasks. Review the listed evidence before advancing. The [requirements](requirements.md) define MVP acceptance and the [test strategy](testing-strategy.md) defines verification.
 
 ## 1. Planning and Architecture
 
@@ -28,7 +28,7 @@ The [backend foundation](../README.md) now includes a standard-library Go server
 
 - **Objective** — Turn untrusted documents into inspectable contracts.
 - **Dependencies** — The owner authorized independent core work while Phase 2 remains blocked. Foundation approval is still required separately.
-- **Progress** — [Task 008](adr/0005-openapi-parser.md) implements in-memory parsing, structural validation, internal reference handling and ordered metadata. Task 009 adds [normalized operation metadata](architecture.md#operation-inventory) and output limits. Task 010 adds the [bounded schema graph](adr/0006-schema-reference-graph.md). Task 011 classifies [planned generation and validation capabilities](schema-capabilities.md) for normalized schemas and their operation uses. [Task 012](schema-capabilities.md#operation-eligibility) adds located capability diagnostics and independent operation assessments. [Task 013](phase-3-review.md) adds bounded fuzzing, pipeline checks, benchmarks and a local acceptance review. [Task 014](import-diagnostics.md) adds located import failures and checks unused component declarations. Phase 3 remains in progress pending owner approval. Resource isolation and the application generation gate remain open.
+- **Progress** — [Task 008](adr/0005-openapi-parser.md) implements in-memory parsing, structural validation, internal reference handling and ordered metadata. Task 009 adds [normalized operation metadata](architecture.md#operation-inventory) and output limits. Task 010 adds the [bounded schema graph](adr/0006-schema-reference-graph.md). Task 011 classifies [planned generation and validation capabilities](schema-capabilities.md) for normalized schemas and their operation uses. [Task 012](schema-capabilities.md#operation-eligibility) adds located capability diagnostics and independent operation assessments. [Task 013](phase-3-review.md) adds bounded fuzzing, pipeline checks, benchmarks and a local acceptance review. [Task 014](import-diagnostics.md) adds located import failures and checks unused component declarations. The owner accepted this [local scope](task-014-final-review.md#21-phase-3-acceptance-matrix) after review. Full MVP FR-02 remains partially verified. Some failures lack locations and the application gate remains unverified. Structural coverage, resource isolation and synchronous cancellation have limits. Acceptance grants no vulnerability clearance, hosted CI approval or merge authorization. The PostgreSQL blocker remains open for reevaluation on January 7, 2027.
 - **Scope** — FR-01–03, version detection, validation, internal pointers and normalized schemas.
 - **Deliverables** — Specification package, fixture corpus and located diagnostics.
 - **Acceptance** — Equivalent JSON and YAML yield matching inventories. Invalid versions and external references fail offline.
@@ -44,6 +44,21 @@ The [backend foundation](../README.md) now includes a standard-library Go server
 - **Acceptance** — Fresh runs reproduce ordered cases. Invalid mutations and budget cutoffs are independently verifiable.
 - **Testing** — Golden, constraint, permutation, recursion and limit tests.
 - **Excluded** — Network execution, manual editing and AI generation.
+
+### Approved Phase 4 sequence
+
+Task 015 is under review. FR-04 through FR-06 remain open. The support subset and numerical budgets remain provisional.
+
+| Task | Responsibility |
+| --- | --- |
+| 015 | [Generation architecture and domain model](adr/0007-generation-domain.md) |
+| 016 | Deterministic schema value generation |
+| 017 | Request construction and parameter serialization, with live execution reserved for Phase 5 |
+| 018 | Positive test case generation |
+| 019 | Negative test case generation |
+| 020 | Boundary value test generation |
+| 021 | Expectation planning and test suite assembly, including stable IDs, ordering and deduplication |
+| 022 | Generation engine hardening and Phase 4 acceptance |
 
 ## 5. Test Execution Engine
 

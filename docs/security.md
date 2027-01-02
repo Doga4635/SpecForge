@@ -1,6 +1,6 @@
 # Security model
 
-These controls are design requirements. The native API defaults to loopback binding and enforces finite timeouts. Specification processing and target execution remain planned. No security audit has been performed. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
+These controls are design requirements. The native API defaults to loopback binding and enforces finite timeouts. Offline specification analysis and generation input checks exist. Target execution remains planned. No security audit has been performed. Treat uploaded documents, generated values, browser inputs, DNS answers and target responses as untrusted.
 
 ## CI trust boundary
 
@@ -110,3 +110,7 @@ Analyze inherits every classifier budget. Separate counters reuse the existing 2
 Cancellation is checked during classification, operation and site processing, node visits and link examination. An exceeded counter returns ErrLimit. Failures return an empty Analysis. A document may classify successfully and exceed the separate expansion limits. These logical budgets provide no exact memory or CPU guarantee.
 
 Only indexes, fixed messages and policy codes enter located diagnostics. Context is a separate, on-demand lookup. It enforces the existing 8,192-byte limit on the effective JSON Pointer including token escapes before URI encoding. The encoded representation can expand to three times that size plus the fragment marker. A long name with no schema may have bypassed source lookup at parse time. An oversized display pointer returns ErrLimit and an empty UsageContext even if analysis succeeded. Callers should bound batches of lookups and rendered output. Context reads identifiers from the caller's document. Its escaped fragments can still contain sensitive strings. Redact before logging, escape for the rendering context and never fetch a fragment or treat it as a trusted destination. Analysis performs no file or network I/O and executes no schema content.
+
+## Offline generation foundation
+
+[Task 015](adr/0007-generation-domain.md#limits-and-cancellation) adds finite configuration, strict logical values and local counters. Keep documents immutable and check parse errors before preparation. Treat cases, policy IDs, pointers and operation identifiers as sensitive. Allowlist validated diagnostic codes only. No authorization, target lookup, credentials or outbound I/O occurs. Future strategies must reserve resources before allocation and enforce cancellation separately. The application import gate and execution policy remain open.

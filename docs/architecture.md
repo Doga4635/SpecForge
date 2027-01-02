@@ -1,6 +1,6 @@
 # Architecture
 
-The running API still consists of the entry point, environment configuration and HTTP liveness handler. The [specification package](../backend/internal/core/specification) is independently testable. The remaining engine and application flow are planned.
+The running API still consists of the entry point, environment configuration and HTTP liveness handler. The [specification package](../backend/internal/core/specification) is independently testable. The [generation domain](adr/0007-generation-domain.md) is available for review. Generation algorithms and application orchestration remain planned.
 
 ## Current specification boundary
 
@@ -37,6 +37,10 @@ Call `specification.Classify(ctx, doc)` after parsing. The independent analysis 
 [Analyze](../backend/internal/core/specification/diagnostics.go) runs the same classifier once and reuses its validated adjacency lists and ordered schema uses. The returned Analysis contains Capabilities plus Operations aligned with Document.Operations. [Operation rules](../backend/internal/core/specification/eligibility.go) preserve each original schema level and separately assess its use. A breadth-first walk locates inherited restrictions for each site without changing the graph. Unused definitions remain in Capabilities. They produce no operation diagnostics.
 
 Future generators should inspect Generation and each request site before selecting an input strategy. Validators should inspect Validation, the individual Responses and matching sites before deciding which checks are possible. See the [eligibility rules](schema-capabilities.md#operation-eligibility). The caller must check errors first. Independent calls may share an unchanged document. Results have independent storage. No analysis confers execution permission.
+
+## Generation boundary
+
+[Prepare](../backend/internal/core/generation/input.go) consumes a successful normalized document and derives analysis in the same call. The dependency runs from generation to specification. Only data flows in the opposite direction. [ADR 0007](adr/0007-generation-domain.md) defines output shapes, validity and expectation provenance. Eligibility confers no execution authority.
 
 ## Foundation CI
 
@@ -133,7 +137,7 @@ backend/
   cmd/cli/                 post-MVP entry point
   internal/core/
     specification/         offline parser and operation inventory
-    generate/              cases and provenance
+    generation/            logical cases, provenance and budgets
     execute/               bounded HTTP client and target policy
     validate/              response assertions
     report/                results and summaries

@@ -4,13 +4,17 @@
 
 SpecForge is a planned developer tool for turning OpenAPI descriptions into repeatable tests and explaining where actual API responses diverge from the contract.
 
-**Status — Phase 2 blocked. Phase 3 in independent development.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. [Hosted Linux AMD64 checks](docs/testing-strategy.md#task-007-hosted-verification) passed functionally. PostgreSQL image findings still block approval. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
+**Status — Phase 2 blocked. Phase 3 accepted locally. Phase 4 development authorized.** Planning is complete. The Go backend currently serves a process-liveness endpoint with structured logs and graceful shutdown. The local frontend provides a responsive Overview and theme controls. A foundation CI workflow is implemented. [Hosted Linux AMD64 checks](docs/testing-strategy.md#task-007-hosted-verification) passed functionally. PostgreSQL image findings still block approval. The testing engine, application persistence, interactive dashboard workflows, demo and CLI are planned. AI assistance is reserved for after the MVP.
 
 ## Inspect the OpenAPI parser
 
 The [specification package](backend/internal/core/specification) accepts OpenAPI 3.0.x JSON and YAML bytes, validates document structure and internal references, and returns API metadata, sorted paths and [normalized operations](docs/architecture.md#operation-inventory). Inspect effective parameters, request bodies, responses, headers and media types. Follow schema IDs into the [bounded graph](docs/adr/0006-schema-reference-graph.md) to inspect constraints, shared definitions and recursion. Call `specification.Classify(ctx, doc)` on the normalized document for [planned request and response capabilities](docs/schema-capabilities.md). Use `specification.Analyze(ctx, doc)` for the same classification plus [located diagnostics and operation eligibility](docs/schema-capabilities.md#operation-eligibility). Analysis runs independently of the API. It cannot generate a case, validate a payload or authorize a request. Run `cd backend && go test ./internal/core/specification` to exercise the synthetic fixtures. See [ADR 0005](docs/adr/0005-openapi-parser.md) and the [input limits](docs/security.md#offline-specification-parser).
 
 For failed imports, use [ImportFailure and SourcePointer](docs/import-diagnostics.md) to inspect safe codes and authorized source locations.
+
+## Inspect generation contracts
+
+The [generation core](backend/internal/core/generation) checks normalized input and defines [logical cases, outcomes and budgets](docs/adr/0007-generation-domain.md). Run `cd backend && go test ./internal/core/generation`. Task 015 provides no case generation or execution. See the [phase plan](docs/roadmap.md#4-test-case-generation-engine) for remaining work.
 
 ## Verify the foundation
 
