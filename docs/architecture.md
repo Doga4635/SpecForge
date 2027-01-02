@@ -1,6 +1,6 @@
 # Architecture
 
-The running API still consists of the entry point, environment configuration and HTTP liveness handler. The [specification package](../backend/internal/core/specification) is independently testable. The [generation domain](adr/0007-generation-domain.md) is available for review. Generation algorithms and application orchestration remain planned.
+The running API still consists of the entry point, environment configuration and HTTP liveness handler. The [specification package](../backend/internal/core/specification) is independently testable. The [generation domain](adr/0007-generation-domain.md) includes an offline [schema value generator](schema-values.md). Case generation and application orchestration remain planned.
 
 ## Current specification boundary
 

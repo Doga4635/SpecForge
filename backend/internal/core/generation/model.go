@@ -20,6 +20,10 @@ func (v Value) JSON() specification.JSONValue { return v.raw }
 // NewValue checks representation, never schema validity. Limit the input
 // before copying or sorting. Preserve number spellings even in nested data.
 func NewValue(raw specification.JSONValue) (Value, error) {
+	return boundedValue(raw, maxDepth)
+}
+
+func boundedValue(raw specification.JSONValue, depth int) (Value, error) {
 	if len(raw) > 128<<10 {
 		return Value{}, ErrLimit
 	}
@@ -32,7 +36,7 @@ func NewValue(raw specification.JSONValue) (Value, error) {
 		if err != nil {
 			return Value{}, ErrModel
 		}
-		if decoder.StackDepth() > maxDepth {
+		if decoder.StackDepth() > depth {
 			return Value{}, ErrLimit
 		}
 	}

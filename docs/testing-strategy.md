@@ -228,3 +228,15 @@ Run the [diagnostic tests](../backend/internal/core/specification/import_error_t
 ## Task 015 generation contracts
 
 From backend run `go test -v ./internal/core/generation`, repeat both core packages with `-count=20` and run `go test -race -count=1 ./...`. Run `make backend-check` at the root. The [tests](../backend/internal/core/generation) compare JSON and YAML preparation, operation restrictions, normalized sites, rejected imports, exact values, diagnostic safety, expectations, outcomes and counter boundaries. Rejecting a zero document exercises only the parser and preparation boundaries. Full FR-02 needs application selection tests. Fresh-process case snapshots, independent validity checks and integrated truncation tests await strategies and assembly.
+
+## Task 016 schema values
+
+Use the commands above and the [schema value policy](schema-values.md). Pipeline tests compare inline JSON and YAML documents, including shared references, direction and fixed expected outputs. Exercise each observed cancellation checkpoint on representative successful paths. Check exact decimal arithmetic independently of public capability gates. From backend run each target separately.
+
+```sh
+go test ./internal/core/generation -run='^$' -fuzz='^FuzzDecimal$' -fuzztime=30s -parallel=2
+go test ./internal/core/generation -run='^$' -fuzz='^FuzzGenerate$' -fuzztime=60s -parallel=2
+go test ./internal/core/generation -run='^$' -bench=. -benchmem -count=3
+```
+
+Generation benchmarks exclude preparation and restore capacities between iterations. Arithmetic includes a fresh work counter. Record the environment and all samples. Fuzzing, statement coverage and microbenchmarks leave application gates, suite costs and peak memory open.

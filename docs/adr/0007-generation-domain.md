@@ -2,7 +2,7 @@
 
 ## Status
 
-Task 015 implementation for owner review under [ADR 0001](0001-modular-monolith.md) and [ADR 0003](0003-deterministic-test-generation.md). Limits and representation remain provisional. Phase 4 development is authorized. No generation strategy is available.
+Task 015 implementation for owner review under [ADR 0001](0001-modular-monolith.md) and [ADR 0003](0003-deterministic-test-generation.md). Limits and representation remain provisional. Phase 4 development is authorized. Task 016 applies these contracts to [individual schema values](../schema-values.md).
 
 ## Context
 
@@ -53,7 +53,7 @@ NewValue independently caps raw JSON at 131,072 bytes, matching the graph annota
 
 Charge each origin against shared work and reserve cumulative origin text against a separate suite allowance before creating or copying metadata. A per-case validation check cannot protect allocations made before validation. Task 021 must bound retained provenance across cases, including merges. Review the suite ceiling before assembly. JSON bytes exclude metadata, slice storage, sorting and temporary allocations.
 
-Future entry points take context first and check before planning, within traversals and between candidates. Prepare passes context to Analyze and checks inventory traversal. Small synchronous counters have no context. Deterministic exhaustion must retain ordered omissions and identify the affected limit. Reserve diagnostic room for truncation. These are logical safeguards. Only configuration, individual values, metadata and counter operations exist today. Strategy integration, per-string and array policies, memory measurements and interruption testing remain open.
+Future entry points take context first and check before planning, within traversals and between candidates. Prepare passes context to Analyze and checks inventory traversal. Small synchronous counters have no context. Deterministic exhaustion must retain ordered omissions and identify the affected limit. Reserve diagnostic room for truncation. These are logical safeguards. Task 016 integrates individual values with shared counters and cancellation. Suite integration and peak memory measurements remain open.
 
 ### Determinism
 

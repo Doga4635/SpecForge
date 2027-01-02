@@ -14,7 +14,7 @@ For failed imports, use [ImportFailure and SourcePointer](docs/import-diagnostic
 
 ## Inspect generation contracts
 
-The [generation core](backend/internal/core/generation) checks normalized input and defines [logical cases, outcomes and budgets](docs/adr/0007-generation-domain.md). Run `cd backend && go test ./internal/core/generation`. Task 015 provides no case generation or execution. See the [phase plan](docs/roadmap.md#4-test-case-generation-engine) for remaining work.
+The [generation core](backend/internal/core/generation) checks normalized input and defines [logical cases, outcomes and budgets](docs/adr/0007-generation-domain.md). Run `cd backend && go test ./internal/core/generation`. Task 016 adds [schema values](docs/schema-values.md). Case generation and execution remain planned. See the [phase plan](docs/roadmap.md#4-test-case-generation-engine) for remaining work.
 
 ## Verify the foundation
 
