@@ -1,6 +1,6 @@
 # Product requirements
 
-The [initial parser](adr/0005-openapi-parser.md) implements part of FR-01 through FR-03. Task 009 supplies the [operation inventory](architecture.md#operation-inventory) for FR-03. Task 010 adds the [schema graph](architecture.md#normalized-schemas). Task 012 locates capability restrictions in valid normalized documents. Source locations for parser errors, imports and user-facing inspection remain planned. The MVP ends with phase 9 of the [roadmap](roadmap.md). The detailed support subset and operational limits below are proposals for review.
+The [initial parser](adr/0005-openapi-parser.md) implements part of FR-01 through FR-03. Task 009 supplies the [operation inventory](architecture.md#operation-inventory) for FR-03. Task 010 adds the [schema graph](architecture.md#normalized-schemas). Task 012 locates capability restrictions in valid normalized documents. Task 014 adds [source locations for rejected imports](import-diagnostics.md). Application import and user-facing inspection remain planned. The MVP ends with phase 9 of the [roadmap](roadmap.md). The detailed support subset and operational limits below are proposals for review.
 
 ## Goals and users
 

@@ -99,14 +99,22 @@ func (s Site) Context(d Document) (UsageContext, error) {
 	}
 	// A media name without a schema may never have been used in a
 	// source lookup. Bound each token before escaping or copying it.
+	p, ok := boundedPointer(tokens)
+	if !ok {
+		return UsageContext{}, ErrLimit
+	}
+	c.Fragment = (&url.URL{Fragment: string(p)}).String()
+	return c, nil
+}
+
+func boundedPointer(tokens []string) (jsontext.Pointer, bool) {
 	var p jsontext.Pointer
 	for _, token := range tokens {
 		remaining := maxPointerBytes - len(p) - 1
 		if len(token) > remaining || len(token)+strings.Count(token, "/")+strings.Count(token, "~") > remaining {
-			return UsageContext{}, ErrLimit
+			return "", false
 		}
 		p = p.AppendToken(token)
 	}
-	c.Fragment = (&url.URL{Fragment: string(p)}).String()
-	return c, nil
+	return p, true
 }

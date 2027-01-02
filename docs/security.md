@@ -73,7 +73,7 @@ Before enabling execution, exercise the [security test suite](testing-strategy.m
 - Input bytes are checked before decoding. YAML depth is checked during loading. JSON trees and YAML nodes may allocate before traversal limits apply. Counts limit source values and references, without bounding expanded graph cost, validation time or peak memory. Recursive schema properties can be valid. Do not expand them during metadata extraction.
 - Check context before work, during traversal and between stages. Synchronous library calls can outlast deadlines. No worker goroutine is left behind. Recoverable panics become generic invalid-document errors. Fatal runtime failures and memory exhaustion require stronger isolation before hostile multi-user workloads.
 - During schema normalization reject null structural links, empty composition or required lists, non-string required entries, null titles or descriptions and malformed discriminator fields that typed decoding could erase. Explicit null defaults and examples remain inert values. See the [hardening evidence](phase-3-review.md#task-013-hardening).
-- Return fixed errors and library rule codes only. Extracted metadata can still contain secrets. Keep it out of logs, telemetry and external processing.
+- Return fixed messages and codes. [Import pointers](import-diagnostics.md) are restricted to authorized source inspection. Exclude them from logs and reports. Extracted metadata can still contain secrets. Keep it out of logs, telemetry and external processing.
 
 ### Operation normalization limits
 

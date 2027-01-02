@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -30,13 +31,22 @@ func decode(data []byte) (map[string]any, []byte, error) {
 		return nil, nil, ErrEmpty
 	}
 	if !utf8.Valid(data) {
-		return nil, nil, ErrSyntax
+		e := failure(ErrSyntax, "encoding")
+		for i := 0; i < len(data); {
+			r, size := utf8.DecodeRune(data[i:])
+			if r == utf8.RuneError && size == 1 {
+				e.diagnostic.ByteOffset, e.diagnostic.HasByteOffset = int64(i), true
+				break
+			}
+			i += size
+		}
+		return nil, nil, e
 	}
 	var value any
 	if trimmed[0] == '{' || trimmed[0] == '[' {
 		// Never reinterpret malformed JSON as more permissive flow YAML.
 		if !jsontext.Value(data).IsValid() {
-			return nil, nil, ErrSyntax
+			return nil, nil, jsonFailure(data)
 		}
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.UseNumber()
@@ -56,7 +66,7 @@ func decode(data []byte) (map[string]any, []byte, error) {
 	}
 	root, ok := value.(map[string]any)
 	if !ok {
-		return nil, nil, fmt.Errorf("%w: expected an object", ErrInvalid)
+		return nil, nil, located(fmt.Errorf("%w: expected an object", ErrInvalid), "root")
 	}
 	return root, data, nil
 }
@@ -65,16 +75,19 @@ func decodeYAML(data []byte) (any, error) {
 	plugin := loaderlimits.New(loaderlimits.DepthValue(maxDepth))
 	loader, err := yaml.NewLoader(bytes.NewReader(data), yaml.WithPlugin(plugin))
 	if err != nil {
-		return nil, ErrSyntax
+		return nil, yamlLoadFailure(err)
 	}
 	var doc, extra yaml.Node
 	if err := loader.Load(&doc); errors.Is(err, io.EOF) {
 		return nil, ErrEmpty
 	} else if err != nil || len(doc.Content) != 1 {
-		return nil, ErrSyntax
+		return nil, yamlLoadFailure(err)
 	}
-	if !errors.Is(loader.Load(&extra), io.EOF) {
-		return nil, ErrSyntax
+	if err := loader.Load(&extra); !errors.Is(err, io.EOF) {
+		if err != nil {
+			return nil, yamlLoadFailure(err)
+		}
+		return nil, yamlFailure(extra.Line, extra.Column)
 	}
 	return yamlValue(doc.Content[0], 1)
 }
@@ -85,7 +98,7 @@ func yamlValue(n *yaml.Node, depth int) (any, error) {
 		return nil, ErrLimit
 	}
 	if n.Style&yaml.TaggedStyle != 0 || n.Anchor != "" {
-		return nil, ErrSyntax
+		return nil, yamlFailure(n.Line, n.Column)
 	}
 	switch n.Kind {
 	case yaml.MappingNode:
@@ -94,10 +107,10 @@ func yamlValue(n *yaml.Node, depth int) (any, error) {
 			k := n.Content[i]
 			// Numeric response codes are common in YAML.
 			if k.Kind != yaml.ScalarNode || k.Anchor != "" || k.Style&yaml.TaggedStyle != 0 || (k.ShortTag() != "!!str" && k.ShortTag() != "!!int") {
-				return nil, ErrSyntax
+				return nil, yamlFailure(k.Line, k.Column)
 			}
 			if _, exists := obj[k.Value]; exists {
-				return nil, ErrSyntax
+				return nil, yamlFailure(k.Line, k.Column)
 			}
 			v, err := yamlValue(n.Content[i+1], depth+1)
 			if err != nil {
@@ -127,7 +140,7 @@ func yamlValue(n *yaml.Node, depth int) (any, error) {
 			return n.Value, nil
 		case "!!int", "!!float":
 			// Non-JSON numeric syntax has no supported lossless conversion.
-			return nil, ErrSyntax
+			return nil, yamlFailure(n.Line, n.Column)
 		case "!!bool", "!!null":
 			var v any
 			if err := n.Decode(&v); err == nil {
@@ -135,24 +148,54 @@ func yamlValue(n *yaml.Node, depth int) (any, error) {
 			}
 		}
 	}
-	return nil, ErrSyntax
+	return nil, yamlFailure(n.Line, n.Column)
 }
 
-type limits struct{ nodes, refs int }
+type indirectTarget struct {
+	p    jsontext.Pointer
+	kind declaration
+}
 
-func (b *limits) check(ctx context.Context, v any, depth int) error {
+type limits struct {
+	indirect          []indirectTarget
+	seen              map[indirectTarget]bool
+	hops, lookupBytes int
+	nodes, refs       int
+	root              map[string]any
+	invalid           error
+}
+
+// Prefer the original security and limit failures over structural findings.
+// Reuse a depth-bounded token stack, copying only the selected failure.
+func (b *limits) check(ctx context.Context, v any, d declaration, tokens []string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	b.nodes++
-	if depth > maxDepth || b.nodes > maxNodes {
+	if len(tokens) >= maxDepth || b.nodes > maxNodes {
 		return ErrLimit
+	}
+	if d == "additional" {
+		if _, ok := v.(bool); ok {
+			d = ""
+		} else {
+			d = "schema"
+		}
+	}
+	if b.invalid == nil {
+		b.invalid = d.validate(v, tokens)
 	}
 	switch x := v.(type) {
 	case map[string]any:
+		_, alias := x["$ref"]
+		var headers map[string]bool
+		if d == "headers" {
+			headers = make(map[string]bool)
+		}
 		for _, key := range slices.Sorted(maps.Keys(x)) {
+			path := append(tokens, key)
 			if key == "discriminator" {
-				if err := checkMapping(x[key]); err != nil {
+				if err := checkMapping(x[key], path); err != nil {
 					return err
 				}
 			}
@@ -161,24 +204,48 @@ func (b *limits) check(ctx context.Context, v any, depth int) error {
 				if b.refs > maxRefs {
 					return ErrLimit
 				}
-				ref, ok := x[key].(string)
-				if !ok || ref == "" {
-					return ErrReference
-				}
-				if !strings.HasPrefix(ref, "#") {
-					return ErrExternal
+				ref, _ := x[key].(string)
+				if ref != "" && !strings.HasPrefix(ref, "#") {
+					return located(ErrExternal, "external_reference", path...)
 				}
 				if !strings.HasPrefix(ref, "#/") {
-					return ErrReference
+					return located(ErrReference, "reference_syntax", path...)
+				}
+				if b.invalid == nil && d.reference() {
+					b.invalid = b.checkTarget(ctx, ref, d, path)
 				}
 			}
-			if err := b.check(ctx, x[key], depth+1); err != nil {
+			if headers != nil && b.invalid == nil {
+				folded := strings.ToLower(key)
+				if headers[folded] {
+					b.invalid = located(ErrInvalid, "duplicate_header", path...)
+				}
+				headers[folded] = true
+			}
+			child := d.child(key)
+			if alias && d.reference() {
+				child = ""
+			}
+			if err := b.check(ctx, x[key], child, path); err != nil {
 				return err
 			}
 		}
 	case []any:
-		for _, child := range x {
-			if err := b.check(ctx, child, depth+1); err != nil {
+		var names map[string]bool
+		if d == "required" {
+			names = make(map[string]bool)
+		}
+		for i, child := range x {
+			path := append(tokens, strconv.Itoa(i))
+			if names != nil && b.invalid == nil {
+				if name, ok := child.(string); ok {
+					if names[name] {
+						b.invalid = located(ErrInvalid, "duplicate_required", path...)
+					}
+					names[name] = true
+				}
+			}
+			if err := b.check(ctx, child, d.child(""), path); err != nil {
 				return err
 			}
 		}
@@ -188,7 +255,7 @@ func (b *limits) check(ctx context.Context, v any, depth int) error {
 
 // The loader may follow slash-containing discriminator mappings. Restrict
 // them to local fragments or bare component names before invoking it.
-func checkMapping(value any) error {
+func checkMapping(value any, path []string) error {
 	d, _ := value.(map[string]any)
 	mapping, _ := d["mapping"].(map[string]any)
 	for _, key := range slices.Sorted(maps.Keys(mapping)) {
@@ -199,12 +266,12 @@ func checkMapping(value any) error {
 		if strings.HasPrefix(target, "#/") {
 			fragment, err := url.PathUnescape(target[1:])
 			if err != nil || !jsontext.Pointer(fragment).IsValid() {
-				return ErrReference
+				return located(ErrReference, "reference_syntax", append(path, "mapping", key)...)
 			}
 			continue
 		}
 		if strings.ContainsAny(target, "/\\:?#") {
-			return ErrExternal
+			return located(ErrExternal, "external_reference", append(path, "mapping", key)...)
 		}
 	}
 	return nil

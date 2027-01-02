@@ -220,3 +220,7 @@ Local backend-check, verbose specification tests, uncached race tests, 20 specif
 ## Task 013 specification hardening
 
 See the [acceptance matrix](phase-3-review.md), [reproduction commands](phase-3-review.md#local-verification), [boundary tests](phase-3-review.md#limit-evidence) and [allocation measurements](phase-3-review.md#performance-baseline). Run fuzz campaigns individually with bounded workers. Seed cases run in ordinary Go tests. No timing threshold is enforced.
+
+## Task 014 import diagnostics
+
+Run the [diagnostic tests](../backend/internal/core/specification/import_error_test.go) alongside the existing successful pipeline, offline and budget suites. Compare exact pointers across encodings, syntax marks, sensitive keys, chained references, cancellation, unused declarations and escaped pointer limits. FuzzSpecification compares diagnostic copies and private pointers, checks bounds and fails on recovered panics. See the [local review](phase-3-review.md#task-014-verification) for commands and results.

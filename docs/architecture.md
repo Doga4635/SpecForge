@@ -6,7 +6,7 @@ The running API still consists of the entry point, environment configuration and
 
 Call `(specification.Parser{}).Parse(ctx, data)` with bytes. A successful Document contains OpenAPI version, title, API version, optional description, paths and operations sorted by path then uppercase method in byte order. Each operation includes its path, method, optional ID and summary. Paths without operations remain visible. The library model stays private. See [ADR 0005](adr/0005-openapi-parser.md).
 
-Use errors.Is with ErrEmpty, ErrLimit, ErrSyntax, ErrVersion, ErrInvalid, ErrExternal, ErrReference or the standard context cancellation and deadline errors. Failures return a zero Document. Rule codes can help diagnose structure errors. Source-located diagnostics remain planned.
+Use errors.Is with ErrEmpty, ErrLimit, ErrSyntax, ErrVersion, ErrInvalid, ErrExternal, ErrReference or the standard context cancellation and deadline errors. Failures return a zero Document. [Import diagnostics](import-diagnostics.md) separate fixed codes and syntax positions from sensitive original source pointers.
 
 ### Operation inventory
 

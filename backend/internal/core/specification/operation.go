@@ -146,7 +146,7 @@ func (n *normalizer) operation(ctx context.Context, base jsontext.Pointer, path,
 		return Operation{}, err
 	}
 	if err := checkTemplate(path, op.Parameters); err != nil {
-		return Operation{}, err
+		return Operation{}, located(err, "path_template", "paths", path)
 	}
 	if r := src.RequestBody; r != nil {
 		if r.Value == nil {

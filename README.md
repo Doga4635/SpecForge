@@ -10,6 +10,8 @@ SpecForge is a planned developer tool for turning OpenAPI descriptions into repe
 
 The [specification package](backend/internal/core/specification) accepts OpenAPI 3.0.x JSON and YAML bytes, validates document structure and internal references, and returns API metadata, sorted paths and [normalized operations](docs/architecture.md#operation-inventory). Inspect effective parameters, request bodies, responses, headers and media types. Follow schema IDs into the [bounded graph](docs/adr/0006-schema-reference-graph.md) to inspect constraints, shared definitions and recursion. Call `specification.Classify(ctx, doc)` on the normalized document for [planned request and response capabilities](docs/schema-capabilities.md). Use `specification.Analyze(ctx, doc)` for the same classification plus [located diagnostics and operation eligibility](docs/schema-capabilities.md#operation-eligibility). Analysis runs independently of the API. It cannot generate a case, validate a payload or authorize a request. Run `cd backend && go test ./internal/core/specification` to exercise the synthetic fixtures. See [ADR 0005](docs/adr/0005-openapi-parser.md) and the [input limits](docs/security.md#offline-specification-parser).
 
+For failed imports, use [ImportFailure and SourcePointer](docs/import-diagnostics.md) to inspect safe codes and authorized source locations.
+
 ## Verify the foundation
 
 Run `make frontend-install` followed by `make check` from the repository root for native Go and frontend checks. With the local stack running, `make smoke-test` verifies HTTP behavior, static assets, PostgreSQL and container controls without stopping services.

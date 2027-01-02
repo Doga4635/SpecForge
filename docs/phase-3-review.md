@@ -1,8 +1,8 @@
 # Phase 3 technical review
 
-Task 013 reviewed the [specification package](../backend/internal/core/specification) at Task 012 commit `c98a8dc` plus the working changes. Local evidence only. Phase 3 remains in progress pending owner review. The [Phase 2 blocker](roadmap.md) remains independent. Hosted CI, approval and merge are not verified or authorized here.
+Task 014 reassesses the [specification package](../backend/internal/core/specification) at Task 013 commit `4c26a51` plus the working changes. The Task 013 record below remains historical. Local evidence only. Phase 3 remains in progress pending owner review. The [Phase 2 blocker](roadmap.md) remains independent. Hosted CI, approval and merge are not verified or authorized here.
 
-## Existing acceptance evidence
+## Phase 3 acceptance evidence
 
 The [roadmap, section 3](roadmap.md) sets the immediate acceptance tests. The [product requirements](requirements.md) describe a broader journey. Supporting design checks below do not replace either source. Test names refer to the Go package. PASS applies to the stated scope only.
 
@@ -10,10 +10,10 @@ The [roadmap, section 3](roadmap.md) sets the immediate acceptance tests. The [p
 | --- | --- | --- |
 | Roadmap §3 acceptance, equivalent inventories | Parser.Parse and normalize. TestPipelineEquivalence compares documents, analysis and contexts for three reordered JSON/YAML pairs. | PASS for fixtures. Numeric spellings stay distinct. |
 | Roadmap §3 acceptance, invalid versions | supportedVersion, TestSupported and TestInvalid reject Swagger and other dialects. | PASS for tested 3.0.x boundary. |
-| Roadmap §3 acceptance, external references fail offline | limits.check, checkMapping and offlineLoader. TestOffline observes HTTP/TLS connections and denies URI reads including a readable file. TestExternalOperationRefs adds operation cases. | PASS for tested destinations. No system-call audit. |
-| Roadmap §3 deliverables and tests | Package, six fixture files, TestInvalid, TestPathReferences, TestOperationInventory, TestSchemaGraph, TestLocatedFixtures and boundary suites. | PASS for normalized restrictions and listed test categories. Import errors assessed separately. |
+| Roadmap §3 acceptance, external references fail offline | limits.check, checkMapping, checkTarget and offlineLoader. TestOffline observes HTTP/TLS connections and denies URI reads including a readable file. TestExternalOperationRefs adds operation cases. | PASS for tested destinations. No system-call audit. |
+| Roadmap §3 deliverables and tests | Package, six fixture files, TestInvalid, TestPathReferences, TestOperationInventory, TestSchemaGraph, TestLocatedFixtures and boundary suites. | PASS for normalized restrictions and listed test categories. Import errors assessed separately in Task 014. |
 | FR-01, import and unsupported versions | In-memory parser and matching inventories above. | PASS for engine. Upload and persistence are later work. |
-| FR-02, reject malformed structures and dangling pointers with locations | TestInvalid, TestSchemaFailures and TestInvalidSchemaRelationships verify controlled failures and zero documents. | PARTIALLY VERIFIED. Errors lack source locations. No generator exists to test application-level blocking. |
+| FR-02, reject malformed structures and dangling pointers with locations | [Import diagnostics](import-diagnostics.md), TestImportSyntax, TestImportLocations and TestUnusedDeclarations. | PASS for the exercised core subset. PARTIALLY VERIFIED for MVP. See the breakdown below. |
 | FR-03, inspect operations and schemas offline | TestOperationInventory, TestSchemaMetadata, TestOffline and TestPipelineEquivalence exercise overrides, all parameter locations, bodies, responses, headers and links. | PASS for core inventory. UI is outside this phase. |
 | [ADR 0005](adr/0005-openapi-parser.md), secure 3.0.x processing | Strict decoder, preflight, offline loader and structural checks. TestInvalid, TestOffline and fuzz runs below. | PASS for exercised controls. Structural validation is incomplete. |
 | [ADR 0006](adr/0006-schema-reference-graph.md), finite graph and sharing | TestSchemaGraph, TestSchemaLimits, TestSchemaArrayCycle, TestSchemaPointerIdentity and TestSharedPipeline check identity, cycles and limits. | PASS. IDs are document-local. |
@@ -30,9 +30,58 @@ The [roadmap, section 3](roadmap.md) sets the immediate acceptance tests. The [p
 
 ### Import diagnostics decision
 
-[FR-02](requirements.md#mvp-functional-acceptance) requires located failures. [Phase 3](roadmap.md#3-openapi-specification-engine) includes FR-02 in scope and lists located diagnostics, although its explicit acceptance tests cover inventory equivalence, versions and offline rejection. The [parser contract](architecture.md#current-specification-boundary) supplies categories and sometimes rule codes. Neither normalized definition IDs nor effective usage fragments exist for a rejected import. The requirements specify no coordinate format.
+[FR-02](requirements.md#mvp-functional-acceptance) requires “Malformed documents, invalid structures and dangling internal references produce located diagnostics and block generation for invalid imports.”
 
-Keep Phase 3 open until the owner approves a follow-up or explicitly defers this gap with a delivery milestone. Before exposing import, provide bounded, sanitized syntax offsets or line and column where available, and source pointers for structural errors and failing reference uses. Test both encodings, redaction and zero results. Verify the generation gate during integration. Deferral does not satisfy MVP acceptance.
+| FR-02 check | Result | Evidence and remaining scope |
+| --- | --- | --- |
+| Malformed document rejection | PASS | TestInvalid and TestImportSyntax cover both encodings, EOF, duplicates, tags and multiple documents. |
+| Invalid structures | PASS for represented declarations | Task 013 regressions plus TestImportLocations and TestUnusedDeclarations cover nested, inline and unused structures. No whole-document conformance claim. |
+| Dangling references | PASS for supported uses | TestImportLocations checks chains, shared targets, escapes and wrong types. TestSchemaGraph and TestPathReferences preserve valid reuse. |
+| Located diagnostics | PASS for supported failures with reliable metadata | Typed extraction, YAML marks, JSON offsets and source paths. Unmarked reader errors, empty input and opaque third-party failures may have no location. |
+| Original location correctness | PASS for fixtures | Exact pointer assertions use original keys and array order. Missing fields identify containers. TestImportBounds checks fallback above 8,192 bytes. |
+| Zero document | PASS | rejectedImport and FuzzSpecification enforce deep equality with Document{} on error. |
+| Successful import pipeline | PASS for parser boundary | Preflight errors return before normalization. Parse discards every failed result. TestPipelineEquivalence exercises only successful parses. Callers must check errors. |
+| Generation gate | NOT VERIFIED | No application service or generator exists. Integration must prove an invalid revision cannot be selected or sent to generation. |
+
+**Local recommendation.** The [Phase 3](roadmap.md#3-openapi-specification-engine) portion passes for the represented inventory and schema subset. The unused component gap is closed for supported parameters, headers, request bodies and responses without changing ADR 0006. Coverage of arbitrary third-party failures outside that subset is PARTIALLY VERIFIED. In particular, unmodeled field decode failures can lack context and arbitrary unmodeled declarations can lack dedicated checks. Preserve these limitations for import integration and expand checked positions when support expands. Full MVP FR-02 remains PARTIALLY VERIFIED. Owner acceptance is pending.
+
+The [independent final review](task-014-final-review.md) records subsequent corrections, final verification and the commit recommendation.
+
+## Task 014 verification
+
+On 2027-01-02, Go 1.27.5 darwin/arm64 on Apple M4, the [local commands](#local-verification) passed with both fuzz durations set to 30s. The sandbox initially denied the loopback listener. Authorized verification included TestOffline. The suite passed 69 top-level tests, 159 subtests and 38 seeds across two fuzz targets, with 87.8% statement coverage. All four packages passed uncached and under race detection. Twenty specification runs, vet, build, formatting, module verification and tidy diff passed. Production go list showed no other project package. govulncheck v1.11.0 reported no vulnerabilities using https://vuln.go.dev updated 2026-12-16 21:59:06 UTC. Later advisory coverage remains unverified. Phase 2 remains blocked with reevaluation planned for 2027-01-07.
+
+| Target | Seeds | Starting corpus including cache | Executions | New interesting | Package time |
+| --- | --- | --- | --- | --- | --- |
+| FuzzSpecification | 26 | 1,755 | 478,458 | 96 | 30.664 s |
+| FuzzSchemaUsage | 12 | 143 | 720,804 | 1 | 30.353 s |
+
+Both campaigns passed. FuzzSpecification now compares failure locations, messages and codes, checks sizes, and treats a recovered internal panic as a test failure. These are bounded samples.
+
+### Task 014 measurements
+
+Same 200 ms configuration and -10 suffix as the [Task 013 final measurements](#final-review-measurements). All 48 samples passed in 11.791 s. Times show all runs. Allocation columns show medians. InvalidImport rejects a nested null required entry and reads the escaped source pointer.
+
+| Case | ns/op | B/op | allocs/op |
+| --- | --- | --- | --- |
+| Catalog/Parse | 58351 / 55819 / 55303 | 89759 | 965 |
+| Catalog/Normalize | 6147 / 6129 / 6159 | 9223 | 139 |
+| Catalog/Classify | 550.2 / 550.7 / 550.8 | 880 | 15 |
+| Catalog/Analyze | 1076 / 1071 / 1079 | 1953 | 34 |
+| Catalog/Pipeline | 61587 / 58612 / 59335 | 91784 | 1000 |
+| Inventory/Parse | 232466 / 236034 / 239192 | 261027 | 3572 |
+| Inventory/Normalize | 28033 / 27285 / 27302 | 34421 | 458 |
+| Inventory/Classify | 2732 / 2729 / 2739 | 4931 | 63 |
+| Inventory/Analyze | 5966 / 5979 / 6045 | 13369 | 134 |
+| Inventory/Pipeline | 243709 / 255774 / 244471 | 274664 | 3708 |
+| Shared96/Parse | 4051009 / 4066178 / 4073103 | 5196073 | 64173 |
+| Shared96/Normalize | 544487 / 545640 / 543746 | 655115 | 8735 |
+| Shared96/Classify | 40353 / 40045 / 39853 | 71793 | 795 |
+| Shared96/Analyze | 155804 / 153760 / 154015 | 306510 | 2922 |
+| Shared96/Pipeline | 4221012 / 4203013 / 4180640 | 5506236 | 67114 |
+| InvalidImport | 4357 / 4579 / 4306 | 5210 | 104 |
+
+Median Parse times compared with the final Task 013 three-run medians changed by +3.0% for Catalog, −2.4% for Inventory and −8.0% for Shared96. Inventory added about 1.3 KiB and 21 allocations per parse. Catalog and Shared96 allocated slightly less. Source checks reuse the preflight traversal and replace the separate sorted path scan. Active references require extra local lookups. These small samples show no consistent slowdown and cannot establish causation, production throughput or peak memory. No timing gate follows.
 
 ## Task 013 hardening
 
@@ -153,6 +202,6 @@ The first review pair added 527 and eight interesting inputs. The final pair sta
 
 ## Phase 4 technical readiness
 
-**READY WITH DOCUMENTED NON-BLOCKING LIMITATIONS** for development against successfully normalized documents. Operations expose effective inputs, requiredness, request media, responses and headers. Schema links, capabilities, sites and diagnostic context support independent planning. No technical defect found blocks consuming those interfaces. FR-02 import locations remain open as described above. Process isolation remains a prerequisite before hostile multi-user imports.
+**READY WITH DOCUMENTED NON-BLOCKING LIMITATIONS** for development against successfully normalized documents. Operations expose effective inputs, requiredness, request media, responses and headers. Schema links, capabilities, sites and diagnostic context support independent planning. No technical defect found blocks consuming those interfaces. The future application gate and limitations of source locations remain as described above. Process isolation remains a prerequisite before hostile multi-user imports.
 
 Owner review of Phase 3, the [support matrix](schema-capabilities.md) and [generation budgets](adr/0003-deterministic-test-generation.md) is outstanding. Future generation must check satisfiability, record omissions, distinguish conditional from established coverage and report unsupported features. An invalid input predicts no particular status, including 400. Use documented responses or explicit assertions. No capability level authorizes execution. Future execution requires destination controls at connection time and separate explicit consent for mutations. No Phase 4 implementation, hosted approval or merge follows from this assessment.

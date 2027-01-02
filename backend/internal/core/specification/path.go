@@ -31,9 +31,6 @@ func preparePathRefs(ctx context.Context, root map[string]any, paths *openapi3.P
 			}
 			ref, ok := source["$ref"].(string)
 			if !ok {
-				if err := checkPathItem(source); err != nil {
-					return nil, err
-				}
 				break
 			}
 			if len(source) != 1 {

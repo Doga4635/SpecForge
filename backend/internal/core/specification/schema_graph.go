@@ -68,8 +68,23 @@ func (n *normalizer) source(ctx context.Context, p jsontext.Pointer) (jsontext.P
 // Array indexes must have a unique spelling because the pointer is the
 // graph identity. Object keys such as "00" remain literal names.
 func sourceObject(root map[string]any, p jsontext.Pointer) (map[string]any, error) {
+	return lookupSource(root, p, nil)
+}
+
+func lookupSource(root map[string]any, p jsontext.Pointer, role *declaration) (map[string]any, error) {
 	var value any = root
 	for token := range p.Tokens() {
+		if role != nil {
+			obj, _ := value.(map[string]any)
+			if _, alias := obj["$ref"]; alias && role.reference() {
+				*role = ""
+			} else {
+				*role = role.child(token)
+			}
+			if *role == "additional" {
+				*role = "schema"
+			}
+		}
 		switch parent := value.(type) {
 		case map[string]any:
 			value = parent[token]

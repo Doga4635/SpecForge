@@ -2,6 +2,7 @@ package specification
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"net/url"
@@ -26,7 +27,11 @@ func FuzzSpecification(f *testing.F) {
 		f.Add(fixture(f, name))
 	}
 	for _, src := range []string{
+		"a: 雪\r\nb: [}", "{\"雪\":}", "a: 1\na: 2",
+		schemas(`"N":{"properties":{"PRIVATE~/":{"$ref":"#/missing"}}}`),
+		extra(`"components":{"headers":{"H":{"schema":{"required":[]}}}}`),
 		schemas(`"N":{"required":[null]}`), schemas(`"N":{"allOf":[]}`),
+		extra(`"components":{"callbacks":{"C":{"expr":{"post":{"responses":{"200":{"$ref":"#/missing"}}}}}}}`),
 		minimal, "", "{", "openapi: 3.0.4\nx: &x [*x]", "openapi: 3.0.4\n---\npaths: {}",
 		strings.Replace(minimal, "3.0.4", "3.1.0", 1), extra(`"open\u0061pi":"3.0.4"`),
 		schemas(`"N":{"$ref":"file:///PRIVATE"}`),
@@ -53,6 +58,19 @@ func FuzzSpecification(f *testing.F) {
 			t.Fatal("inconsistent parse")
 		}
 		if err != nil {
+			diag, ok := ImportFailure(err)
+			repeated, againOK := ImportFailure(repeatErr)
+			p, has := SourcePointer(err)
+			q, repeatHas := SourcePointer(repeatErr)
+			if !ok || !againOK || diag != repeated || p != q || has != repeatHas || diag.Code == "internal" {
+				t.Fatal("unstable diagnostic or recovered panic")
+			}
+			if len(p) > maxPointerBytes || !has && p != "" || !jsontext.Pointer(p).IsValid() ||
+				diag.Code == "" || len(diag.Code) > 128 || len(diag.Message) > 256 || strings.Contains(fmt.Sprint(diag), "PRIVATE") ||
+				diag.ByteOffset < 0 || diag.ByteOffset > int64(len(data)) ||
+				diag.Line < 0 || diag.Column < 0 || diag.Line > DefaultMaxBytes+1 || diag.Column > DefaultMaxBytes+1 {
+				t.Fatal("invalid diagnostic")
+			}
 			if !reflect.DeepEqual(d, Document{}) || strings.Contains(err.Error(), "PRIVATE") || strings.Contains(repeatErr.Error(), "PRIVATE") {
 				t.Fatal("unsafe failure")
 			}
